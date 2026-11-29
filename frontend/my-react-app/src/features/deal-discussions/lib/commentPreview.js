@@ -1,5 +1,19 @@
 export const storageKey = (dealId) => `gatorbyte:comment-preview:v1:${dealId}`;
 
+export const MAX_COMMENT_LENGTH = 2000;
+
+// Comment text is typed by the viewer and persisted to localStorage, so clean
+// it before storing: keep printable text, tabs and newlines; drop other
+// control characters; cap the length the composer allows.
+export function sanitizeCommentBody(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFC")
+    .replace(/[^\P{Cc}\t\n]/gu, "")
+    .trim()
+    .slice(0, MAX_COMMENT_LENGTH);
+}
+
 const legacySampleIds = new Set(["sample-taylor", "sample-morgan"]);
 
 function readVotes(comment) {
@@ -53,7 +67,7 @@ export function loadComments(dealId) {
     const ids = new Set();
     for (const item of parsed) {
       if (!item || typeof item.id !== "string" || ids.has(item.id) || sampleIds.has(item.id)) continue;
-      if (typeof item.body !== "string" || item.body.length > 2000 ||
+      if (typeof item.body !== "string" || item.body.length > MAX_COMMENT_LENGTH ||
         typeof item.authorId !== "string" || typeof item.authorName !== "string" ||
         (item.parentId !== null && typeof item.parentId !== "string") ||
         !Number.isFinite(item.createdAt) || !Number.isFinite(new Date(item.createdAt).getTime()) ||
@@ -62,7 +76,7 @@ export function loadComments(dealId) {
       if (!votes) continue;
       ids.add(item.id);
       // Replies to the former sample threads become top-level comments.
-      const migrated = { ...item, ...votes, parentId: sampleIds.has(item.parentId) ? null : item.parentId };
+      const migrated = { ...item, ...votes, body: sanitizeCommentBody(item.body), parentId: sampleIds.has(item.parentId) ? null : item.parentId };
       delete migrated.likes;
       delete migrated.liked;
       delete migrated.sample;

@@ -2,7 +2,7 @@
 import { buildCommentTree, formatDate } from "../lib/deals";
 import { ADMIN, OWNER } from "../../../login/roles.js";
 import { useAccount } from "../../../login/useAccount.js";
-import { loadComments, storageKey, toggleCommentVote, withoutDeletedComments } from "../lib/commentPreview";
+import { loadComments, MAX_COMMENT_LENGTH, sanitizeCommentBody, storageKey, toggleCommentVote, withoutDeletedComments } from "../lib/commentPreview";
 
 const LOCAL_AUTHOR_ID = "preview-you";
 
@@ -18,7 +18,7 @@ function Composer({ parentId = null, onPost, onCancel }) {
   return <form className={`comment-composer${parentId ? " reply-composer" : ""}`} onSubmit={submit}>
     <label htmlFor={inputId}>{parentId ? "Reply" : "Comment"}</label>
     <textarea id={inputId} value={body} onChange={(event) => setBody(event.target.value)}
-      placeholder={parentId ? "Write a reply..." : "Write a comment..."} maxLength={2000} rows={2} required />
+      placeholder={parentId ? "Write a reply..." : "Write a comment..."} maxLength={MAX_COMMENT_LENGTH} rows={2} required />
     <div className="composer-footer">
       <span className="muted">{body.length}/2,000</span>
       <div className="button-row">
@@ -122,10 +122,14 @@ export default function Comments({ dealId }) {
       setStorageError("Couldn't save comments in this browser. Changes will last until this page closes.");
     }
   };
-  const onPost = (body, parentId) => save([...comments, {
-    id: crypto.randomUUID(), body, parentId, authorId: LOCAL_AUTHOR_ID, authorName: "You",
-    createdAt: Date.now(), pinned: false, deleted: false, score: 0, vote: 0,
-  }]);
+  const onPost = (body, parentId) => {
+    const text = sanitizeCommentBody(body);
+    if (!text) return;
+    save([...comments, {
+      id: crypto.randomUUID(), body: text, parentId, authorId: LOCAL_AUTHOR_ID, authorName: "You",
+      createdAt: Date.now(), pinned: false, deleted: false, score: 0, vote: 0,
+    }]);
+  };
   const onChange = (id, changes) => save(comments.map((comment) => comment.id === id ? { ...comment, ...changes } : comment));
   const tree = buildCommentTree(comments);
   const count = comments.filter((comment) => !comment.deleted).length;

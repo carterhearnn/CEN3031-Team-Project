@@ -52,24 +52,38 @@ function dependencyGraph(entry) {
   return visited
 }
 
+// Splits flat CSS into rules with a linear scan (no backtracking regex).
+// Scanning stops at the first nested or unbalanced brace; the caller then
+// fails on the unparsed remainder.
+function flatCssRules(css) {
+  const rules = []
+  let start = 0
+  for (;;) {
+    const open = css.indexOf('{', start)
+    if (open === -1) break
+    const close = css.indexOf('}', open + 1)
+    const nested = css.indexOf('{', open + 1)
+    if (close === -1 || (nested !== -1 && nested < close)) break
+    rules.push({ selector: css.slice(start, open), end: close + 1 })
+    start = close + 1
+  }
+  return { rules, end: start }
+}
+
 // Login is intentionally shared by both entries. Keep its CSS inside the
 // component namespace; sibling selectors and global at-rules can escape it.
 function assertLoginStyles(source, label) {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, '')
-  const rules = /([^{}]+)\{([^{}]*)\}/g
-  let end = 0
-  let count = 0
-  for (const rule of css.matchAll(rules)) {
-    assert.equal(css.slice(end, rule.index).trim(), '', `${label}: unsupported global or nested CSS`)
-    for (const selector of rule[1].split(',')) {
+  const { rules, end } = flatCssRules(css)
+  for (const rule of rules) {
+    assert.ok(!rule.selector.includes('}'), `${label}: unsupported global or nested CSS`)
+    for (const selector of rule.selector.split(',')) {
       const scoped = selector.trim()
       assert.ok(/^\.login-[a-zA-Z0-9_-]+(?=$|[\s.:#[>])/.test(scoped) && !/[+~]/.test(scoped),
         `${label}: shared CSS must stay inside .login-* components: ${scoped}`)
     }
-    end = rule.index + rule[0].length
-    count++
   }
-  assert.ok(count && css.slice(end).trim() === '', `${label}: expected flat, scoped login styles`)
+  assert.ok(rules.length && css.slice(end).trim() === '', `${label}: expected flat, scoped login styles`)
 }
 
 assertLoginStyles(readFileSync(sharedLoginCss, 'utf8'), 'src/login/Login.css')

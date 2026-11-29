@@ -119,7 +119,7 @@ export default function GoogleLogin({ className = "" }) {
   const submitEmail = (event) => {
     event.preventDefault();
     if (mode === "signup" && !name.trim()) { setError("Enter a display name."); return; }
-    authenticate(async () => {
+    void authenticate(async () => {
       if (mode === "signin") return signInWithEmailAndPassword(auth, email.trim(), password);
       const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
       try { await updateProfile(result.user, { displayName: name.trim() }); }
