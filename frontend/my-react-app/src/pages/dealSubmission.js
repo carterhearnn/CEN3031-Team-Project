@@ -18,6 +18,7 @@ function optionalDate(value, label, fromDate) {
 function ownerUserID(value, fallback) {
   const input = fieldText(value);
   if (!input) return fallback;
+  // Some older deals refer to numeric profile IDs. Keep those IDs numeric.
   if (/^(0|[1-9]\d*)$/.test(input) && Number.isSafeInteger(Number(input))) return Number(input);
   return input;
 }
@@ -27,6 +28,8 @@ export function buildDealRecord(values, { userID, role, now, fromDate }) {
   const link = externalUrl(fieldText(values.link));
   if (!link) throw new Error("Enter a valid http or https deal link.");
 
+  // The current form always passes "pending". These checks also cover records
+  // made with the earlier role-aware submission form.
   const canApprove = role === ADMIN || role === OWNER;
   const isOwner = role === OWNER;
   const status = canApprove ? fieldText(values.status) || "pending" : "pending";
@@ -62,5 +65,6 @@ export function mergeDealMetadata(record, enriched) {
   const price = enriched?.price;
   if ((typeof price === "number" || (typeof price === "string" && price.trim())) &&
     Number.isFinite(Number(price)) && Number(price) >= 0) metadata.price = Number(price);
+  // The submitted record keeps its own URL, account ID, and status.
   return { ...metadata, ...record };
 }

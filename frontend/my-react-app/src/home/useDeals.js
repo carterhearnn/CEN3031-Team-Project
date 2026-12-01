@@ -3,6 +3,7 @@ import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase.js";
 import { isApproved } from "../leaderboard/ranking.js";
 
+// Firestore timestamps and older date strings both need to sort as dates.
 function timestamp(value) {
   const date = value?.toDate?.() ?? (value ? new Date(value) : null);
   return date instanceof Date && Number.isFinite(date.getTime()) ? date.getTime() : 0;
@@ -11,6 +12,7 @@ function timestamp(value) {
 export function useDeals() {
   const [result, setResult] = useState({ deals: [], status: "loading", error: "" });
 
+  // Use the same approval check as the leaderboard and watch for reviews as they happen.
   useEffect(() => onSnapshot(collection(db, "deals"), (snapshot) => {
     const deals = snapshot.docs
       .map((document) => ({ ...document.data(), id: document.id }))

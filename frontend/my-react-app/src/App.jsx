@@ -12,6 +12,8 @@ import { useAccount } from "./login/useAccount.js";
 import "./App.css";
 
 export default function App() {
+  // Direct deal URLs have their own HTML entry. This switch handles the pages
+  // that share the main header and footer.
   const pathname = window.location.pathname.replace(/\/$/, "") || "/";
   const isSubmit = pathname === "/submit";
   const isHome = pathname === "/" || pathname === "/index.html" || pathname === "/deals";

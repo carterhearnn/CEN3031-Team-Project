@@ -6,6 +6,7 @@ import { useAccount } from "../login/useAccount.js";
 
 const DealDeletion = createContext(null);
 
+// The list and the deal detail use the same confirmation and permission checks.
 export function DealDeletionProvider({ children }) {
   const { user, role, loading, error } = useAccount();
   const [deletingId, setDeletingId] = useState(null);
@@ -20,6 +21,7 @@ export function DealDeletionProvider({ children }) {
       return;
     }
     if (!window.confirm("Are you sure you want to delete this listing")) return;
+    // Recheck the account before committing a permanent delete.
     if (auth.currentUser?.uid !== user.uid) {
       setDeleteError("Your account changed. Try again.");
       return;

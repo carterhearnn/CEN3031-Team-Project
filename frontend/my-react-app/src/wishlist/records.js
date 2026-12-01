@@ -1,5 +1,6 @@
 import { externalUrl } from "../shared/urls.js";
 
+// Give each account and deal pair a stable ID so repeated saves land in one place.
 export function wishlistRecordID(userID, dealID) {
   if (typeof userID !== "string" || !userID || typeof dealID !== "string" || !dealID || dealID.includes("/")) {
     throw new Error("This deal can't be saved to your wishlist.");
@@ -9,6 +10,7 @@ export function wishlistRecordID(userID, dealID) {
   return id;
 }
 
+// Save a small copy of the deal so the wishlist can still show it later.
 export function buildWishlistRecord(deal, userID, timestamp) {
   wishlistRecordID(userID, deal?.id);
   const link = externalUrl(deal.link);
@@ -18,11 +20,14 @@ export function buildWishlistRecord(deal, userID, timestamp) {
   return { dealID: deal.id, name: name.slice(0, 200), link, userID, dateCreated: timestamp() };
 }
 
+// Older wishlist records can lack a deal ID. Match those by link.
 export function findWishlistItem(items, deal) {
   const link = externalUrl(deal.link);
   return items.find((item) => item.dealID ? item.dealID === deal.id : link && externalUrl(item.link) === link);
 }
 
+// Fill each row with live deal data when possible. Keep the saved name, link,
+// and wishlist ID available if the original listing goes away.
 export function wishlistDealRows(items, deals) {
   const byID = new Map(deals.map((deal) => [deal.id, deal]));
   const byLink = new Map(deals.map((deal) => [externalUrl(deal.link), deal]));

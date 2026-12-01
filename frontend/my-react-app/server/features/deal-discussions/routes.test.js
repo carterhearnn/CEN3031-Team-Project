@@ -22,6 +22,7 @@ test('identifies feature routes, including encoded document IDs and dots', () =>
 })
 
 async function fixture(t) {
+  // The same small fixture works as Vite's source tree and as the production build.
   const root = await mkdtemp(join(tmpdir(), 'gatorbyte-entries-'))
   await mkdir(join(root, 'dist'))
   for (const folder of [root, join(root, 'dist')]) {
@@ -60,6 +61,7 @@ async function checkRoutes(base) {
     for (const method of ['GET', 'HEAD']) {
       const response = await fetch(`${base}${route}`, { method, headers: { Accept: browserAccept } })
       assert.equal(response.status, 200, `${method} ${route}`)
+      // A copied deal link must keep its public URL even though the server chose a different HTML entry.
       assert.equal(response.redirected, false, `${method} ${route}`)
       assert.equal(response.url, `${base}${route}`, `${method} ${route}`)
       assert.match(response.headers.get('content-type'), /text\/html/, `${method} ${route}`)

@@ -20,6 +20,7 @@ export function useAccount() {
     let generation = 0;
     let unsubscribeProfile;
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      // Stop listening to the old profile as soon as the account changes.
       const current = ++generation;
       unsubscribeProfile?.();
       unsubscribeProfile = undefined;
@@ -28,6 +29,7 @@ export function useAccount() {
       if (!user) return;
 
       unsubscribeProfile = onSnapshot(doc(db, "users", user.uid), (snapshot) => {
+        // A late snapshot from the previous account could carry the wrong role.
         if (!active || current !== generation) return;
         const profile = snapshot.exists() ? snapshot.data() : null;
         setAccount({ user, profile, role: normalizeRole(profile), loading: false, error: "" });

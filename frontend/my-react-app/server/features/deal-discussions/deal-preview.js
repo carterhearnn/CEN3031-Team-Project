@@ -12,6 +12,8 @@ import { parsePrice, readStructuredData, structuredImages, structuredPrice } fro
 const MAX_BYTES = 4 * 1024 * 1024
 const TIMEOUT_MS = 10000
 const MAX_REDIRECTS = 5
+
+// The Amazon storefront gives us a currency for prices that use a bare $ sign.
 const AMAZON_CURRENCIES = new Map([
   ['amazon.com', 'USD'], ['amazon.ca', 'CAD'], ['amazon.com.mx', 'MXN'], ['amazon.com.br', 'BRL'], ['amazon.co.uk', 'GBP'],
   ['amazon.de', 'EUR'], ['amazon.fr', 'EUR'], ['amazon.it', 'EUR'], ['amazon.es', 'EUR'], ['amazon.nl', 'EUR'],
@@ -33,6 +35,7 @@ export class PreviewError extends Error {
   }
 }
 
+// Product links come from users. Keep requests on public internet addresses.
 export function isPublicAddress(value) {
   try {
     if (value.includes('%')) return false
@@ -62,6 +65,7 @@ export function validatePreviewUrl(value) {
     (isIP(hostname) && !isPublicAddress(hostname))) {
     throw new PreviewError('Use a public http or https product link.', 400)
   }
+  // Fragments are handled by the browser. Strip them so links to the same page share a cache entry.
   url.hash = ''
   return url
 }
@@ -99,6 +103,7 @@ function requestPage(url, address, { deadline, maxBytes, request, image = false 
     let timer
     let response
     let req
+    // A timeout and a network error can arrive together. Clean up once for both.
     const finish = (error, result) => {
       if (settled) return
       settled = true
@@ -117,8 +122,7 @@ function requestPage(url, address, { deadline, maxBytes, request, image = false 
       return
     }
     const requester = request || (url.protocol === 'https:' ? https.request : http.request)
-    // The URL still supplies the original Host header and TLS server name. Only
-    // this already-vetted address may be used for the actual TCP connection.
+    // Connect to the IP we checked and keep the shop's hostname for TLS and the Host header.
     const pinnedLookup = (_hostname, options, callback) => {
       if (typeof options === 'function') callback = options
       if (options?.all) callback(null, [address])
@@ -169,6 +173,7 @@ function requestPage(url, address, { deadline, maxBytes, request, image = false 
           finish(new PreviewError('This website uses an unsupported response format.'))
           return
         }
+        // Measure bytes as they arrive too. Servers can omit the content-length header.
         let bytes = 0
         const chunks = []
         response.on('data', (chunk) => {
@@ -181,6 +186,7 @@ function requestPage(url, address, { deadline, maxBytes, request, image = false 
         response.on('end', async () => {
           if (settled) return
           try {
+            // A small compressed response can grow quite large when unpacked.
             const raw = Buffer.concat(chunks)
             const html = encoding === 'identity' ? raw : await unzip[encoding](raw, { maxOutputLength: maxBytes })
             if (html.length > maxBytes) throw new PreviewError('This webpage is too large to preview.')
@@ -201,12 +207,14 @@ function requestPage(url, address, { deadline, maxBytes, request, image = false 
 }
 
 export async function fetchPreviewHtml(value, options = {}) {
+  // DNS, the response body, and any redirects all share one time limit.
   const deadline = options.deadline ?? Date.now() + (options.timeoutMs ?? TIMEOUT_MS)
   let url = validatePreviewUrl(value)
   const visited = new Set()
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
     if (visited.has(url.href)) throw new PreviewError('This product link redirects in a loop.')
     visited.add(url.href)
+    // Each redirect leads to a fresh address check before opening a connection.
     const address = await resolvePublicAddress(url, options.resolve || dnsLookup, deadline)
     const page = await requestPage(url, address, {
       deadline,
@@ -242,6 +250,7 @@ function amazonDomain(url) {
 }
 
 function kohlsProduct(url) {
+  // Use the catalog image fallback only when the Kohl's URL contains a product ID.
   if (!['kohls.com', 'www.kohls.com'].includes(url.hostname)) return null
   return /^\/product\/prd-(\d{5,10})(?:\/([a-z0-9-]+)\.jsp)?\/?$/i.exec(url.pathname)
 }
@@ -284,6 +293,7 @@ function text(value, maxLength = 600) {
 function safeImageUrl(value, pageUrl) {
   if (typeof value !== 'string' || !value.trim() || value.length > 4096) return null
   try {
+    // Retailers sometimes give us a relative image path such as /images/product.jpg.
     const image = validatePreviewUrl(new URL(value, pageUrl).href)
     if (/\/(?:1x1|spacer|transparent(?:[-_]pixel)?)\.(?:gif|png|jpe?g|webp)$/i.test(image.pathname)) return null
     return image.href
@@ -304,6 +314,7 @@ function amazonImages($) {
 }
 
 function amazonPrice($, currency) {
+  // The buy box can contain a crossed-out list price as well as today's price.
   const currentPriceBlocks = [
     '#corePriceDisplay_desktop_feature_div .priceToPay',
     '#corePrice_feature_div .a-price:not(.a-text-price)',
@@ -316,6 +327,7 @@ function amazonPrice($, currency) {
     const block = $(selector).first()
     const accessible = parsePrice(block.find('.a-offscreen').first().text(), null, currency)
     if (accessible) return accessible
+    // Some layouts put the whole price and the cents in separate spans.
     const whole = block.find('.a-price-whole').first().clone()
     const separator = whole.find('.a-price-decimal').first().text().trim() || '.'
     whole.find('.a-price-decimal').remove()
@@ -336,6 +348,7 @@ function slickdealsPrice($, url) {
   if (!['slickdeals.net', 'www.slickdeals.net'].includes(url.hostname)) return null
   const threadId = /^\/f\/(\d+)(?:-|\/|$)/.exec(url.pathname)?.[1]
   if (!threadId) return null
+  // An embedded product can belong to another thread. Match it to the requested thread ID.
   let exact
   $('script:not([src])').each((_, element) => {
     const source = $(element).text().trimStart()
@@ -361,6 +374,7 @@ function microdataPrice($, localCurrency) {
   const currencies = $('[itemprop~="priceCurrency"]')
   const found = prices.toArray().map((element) => {
     const price = $(element)
+    // The currency inside the same item is the best match for this price.
     const scopeCurrency = price.closest('[itemscope]').find('[itemprop~="priceCurrency"]').first()
     const currency = scopeCurrency.length ? scopeCurrency : currencies.length === 1 ? currencies : $([])
     return parsePrice(itemValue(price), itemValue(currency), localCurrency)
@@ -370,7 +384,9 @@ function microdataPrice($, localCurrency) {
 }
 
 export function parseProductMetadata(html, pageUrl, charset) {
+  // Use the response charset when it is available, even if the page forgot its own charset tag.
   const $ = Buffer.isBuffer(html) ? loadBuffer(html, { encoding: { transportLayerEncodingLabel: charset } }) : load(html)
+  // A retailer can return a challenge page with status 200. Keep "Robot Check" out of the deal title.
   if ($('form[action*="validateCaptcha"], #captchacharacters, #challenge-running, #cf-challenge-running').length ||
     /^(robot check|just a moment|access denied|attention required)/i.test($('title').text().trim())) {
     throw new PreviewError('This website did not allow a product preview.')
@@ -400,6 +416,7 @@ export function parseProductMetadata(html, pageUrl, charset) {
   const description = text(product?.description || metadata.get('og:description') || metadata.get('description') || metadata.get('twitter:description'))
   const metaPrice = (prefix, fallbackCurrency) =>
     parsePrice(metadata.get(`${prefix}:amount`), metadata.get(`${prefix}:currency`) || fallbackCurrency, storeCurrency)
+  // Try storefront-specific prices first, then work through the more general markup.
   const amount = slickdealsPrice($, url) || (amazonCurrency && amazonPrice($, amazonCurrency)) ||
     metaPrice('product:sale_price', metadata.get('product:price:currency')) || structuredPrice(structured, storeCurrency) ||
     metaPrice('product:price') || metaPrice('og:price') || microdataPrice($, storeCurrency)
@@ -407,6 +424,7 @@ export function parseProductMetadata(html, pageUrl, charset) {
 }
 
 export function createPreviewService(options = {}) {
+  // Reuse finished previews and share a single request when the same link is already loading.
   const cache = new Map()
   const inFlight = new Map()
   const cacheLimit = options.cacheLimit ?? 100
@@ -438,11 +456,12 @@ export function createPreviewService(options = {}) {
       let result
       let originalError
       try {
+        // Leave part of the time budget for the catalog image if the page has no usable thumbnail.
         const page = await loadHtml(productUrl.href, { deadline: loadThumbnail ? Math.min(deadline, Date.now() + 5000) : deadline })
         result = parseProductMetadata(page.html, page.url, page.charset)
         if (!result.image && !result.title && result.price === null) throw new PreviewError('No product preview was available for this link.')
       } catch (error) {
-        // An unsafe original URL must never become eligible through a CDN fallback.
+        // Keep validation failures intact, including failures on redirects.
         if (!loadThumbnail || (error instanceof PreviewError && error.status === 400)) throw error
         originalError = error
       }
@@ -450,6 +469,7 @@ export function createPreviewService(options = {}) {
         try {
           const image = await loadThumbnail(url, { deadline })
           const slug = kohls?.[2]?.replace(/-+/g, ' ')
+          // A catalog image can stand on its own. Leave the price empty if we could not read it.
           result = { title: text(slug && slug[0].toUpperCase() + slug.slice(1), 300), description: null,
             price: null, currency: null, ...result, image, url }
         } catch {
@@ -457,6 +477,7 @@ export function createPreviewService(options = {}) {
         }
       }
       if (!result) throw originalError || new PreviewError('No product preview was available for this link.')
+      // A partial preview can get another chance sooner, for example after a brief retailer outage.
       const ttl = result.title && result.price !== null && result.image ? cacheTtlMs : partialCacheTtlMs
       cache.set(url, { result, expires: Date.now() + ttl })
       while (cache.size > cacheLimit) cache.delete(cache.keys().next().value)
@@ -485,6 +506,7 @@ export function createDealPreviewMiddleware(options = {}) {
       next()
       return
     }
+    // The service controls preview freshness. Keep the browser from caching a response separately.
     response.setHeader('Content-Type', 'application/json; charset=utf-8')
     response.setHeader('Cache-Control', 'no-store')
     response.setHeader('X-Content-Type-Options', 'nosniff')

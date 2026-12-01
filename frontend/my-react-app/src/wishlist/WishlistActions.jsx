@@ -1,3 +1,4 @@
+// Use the shared hook so each row shows the status of its own save or removal.
 export function AddToWishlist({ deal, wishlist }) {
   const saved = wishlist.isSaved(deal);
   const action = wishlist.action("save", deal.id);

@@ -21,6 +21,7 @@ function loadError(error) {
 export function useWishlist() {
   const account = useAccount();
   const uid = account.user?.uid || "";
+  // Wait for the account to finish loading before opening its wishlist.
   const scope = uid && !account.loading && !account.error ? uid : "";
   const [saved, setSaved] = useState({ uid: "", items: [], status: "loading", error: "" });
   const [actions, setActions] = useState({ uid: "", pending: new Set(), errors: new Map() });
@@ -34,6 +35,7 @@ export function useWishlist() {
     return () => { mounted.current = false; };
   }, []);
 
+  // Each listener follows one account. Changing accounts closes the old listener.
   useEffect(() => {
     if (!scope) return;
     let active = true;
@@ -46,14 +48,17 @@ export function useWishlist() {
     return () => { active = false; unsubscribe(); };
   }, [scope]);
 
+  // On an account change, hide old items before the new snapshot arrives.
   const result = scope && saved.uid === scope ? saved : { items: [], status: "loading", error: "" };
   const status = account.loading ? "loading" : account.error ? "error" : !uid ? "signed-out" : result.status;
   const items = status === "ready" ? result.items : [];
 
   const runAction = async (kind, id, write) => {
     const key = `${kind}:${id}`;
+    // Check the in-flight write directly so a quick second click shares it.
     const operationKey = JSON.stringify([uid, key]);
     if (pending.current.has(operationKey)) return pending.current.get(operationKey);
+    // A write can finish after sign-out. Keep its feedback with the original account.
     const isCurrentAccount = () => mounted.current &&
       (currentAccount.current.user?.uid || "") === uid && (auth.currentUser?.uid || "") === uid;
     const updateAction = (busy, error = "") => {
@@ -90,11 +95,13 @@ export function useWishlist() {
     finally { pending.current.delete(operationKey); }
   };
 
+  // Skip existing entries. The stable document ID also covers saves from two tabs.
   const save = (deal) => runAction("save", deal.id, async () => {
     if (findWishlistItem(items, deal)) return;
     const record = buildWishlistRecord(deal, uid, serverTimestamp);
     await setDoc(doc(db, "wishlist", wishlistRecordID(uid, deal.id)), record);
   });
+  // Use the wishlist entry ID so removing it leaves the public deal in place.
   const remove = (item) => runAction("remove", item.id, async () => {
     if (!item.id || item.userID !== uid) throw new Error("This item isn't in your wishlist.");
     await deleteDoc(doc(db, "wishlist", item.id));

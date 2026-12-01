@@ -3,6 +3,7 @@ import { dealPath, loadDealPreview } from "../features/deal-discussions/integrat
 import { externalUrl } from "../shared/urls.js";
 import "./DealCarousel.css";
 
+// The old home page used these scrolling cards. HomePage now renders DealList.
 // Cards share cached product previews. Only three retailer previews run at a
 // time, and requests without any remaining subscribers are cancelled.
 const previews = new Map();
@@ -139,6 +140,7 @@ export default function DealCarousel({ deals = [], status = "ready", error = "" 
   const items = deals.filter((deal) =>
     [deal.title, deal.link, deal.category, deal.store, deal.description].filter(Boolean).join(" ").toLowerCase().includes(search));
 
+  // Advance by one card and wrap at either end of the strip.
   const scroll = useCallback((direction) => {
     const element = track.current;
     if (!element) return;
@@ -172,6 +174,7 @@ export default function DealCarousel({ deals = [], status = "ready", error = "" 
     return () => { document.removeEventListener("visibilitychange", visibility); media?.removeEventListener("change", motion); };
   }, []);
 
+  // Pause automatic scrolling while someone is using the strip or has asked for less motion.
   useEffect(() => {
     if (!scrollable || interacting || hovered || focused || hidden || reducedMotion) return;
     const timer = setInterval(() => scroll(1), 5000);

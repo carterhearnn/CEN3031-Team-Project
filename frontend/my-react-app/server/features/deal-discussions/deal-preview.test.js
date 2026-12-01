@@ -23,6 +23,7 @@ import { createAppServer } from '../../index.js'
 const publicResolver = async () => [{ address: '93.184.216.34', family: 4 }]
 const productPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAJ0lEQVR4nO3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAIB3A0BAAAGP8slRAAAAAElFTkSuQmCC', 'base64')
 
+// Stand in for Node's request function so even redirect and timeout tests run offline.
 function transport(handler, requests = []) {
   return (url, options, onResponse) => {
     requests.push({ url, options })

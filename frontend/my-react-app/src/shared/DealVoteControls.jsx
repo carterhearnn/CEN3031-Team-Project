@@ -1,5 +1,6 @@
 import { canVoteOnDeal, dealVoteCount } from "./dealVotes.js";
 
+// Abbreviate large scores so they still fit in a deal row.
 const scoreFormat = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 
 export default function DealVoteControls({ deal, voting }) {

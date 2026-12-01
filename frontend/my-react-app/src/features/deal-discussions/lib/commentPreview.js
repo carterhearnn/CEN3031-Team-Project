@@ -1,3 +1,4 @@
+// Keep a separate discussion for each listing, including the sample page.
 export const storageKey = (dealId) => `gatorbyte:comment-preview:v1:${dealId}`;
 
 export const MAX_COMMENT_LENGTH = 2000;
@@ -28,6 +29,8 @@ function readVotes(comment) {
 }
 
 export function toggleCommentVote(comment, direction) {
+  // Clicking the same arrow clears the vote. Switching arrows first removes
+  // the old vote's contribution to the score.
   const vote = comment.vote === direction ? 0 : direction;
   return { score: comment.score + vote - comment.vote, vote };
 }
@@ -59,10 +62,12 @@ export function loadComments(dealId) {
     if (stored === null) return [];
     const parsed = JSON.parse(stored);
     if (!Array.isArray(parsed)) return [];
+    // Find every sample first so replies can be moved even if they appear earlier.
     const sampleIds = new Set(legacySampleIds);
     for (const item of parsed) {
       if (item?.sample === true) sampleIds.add(item.id);
     }
+    // Browser storage may contain older shapes or duplicate IDs.
     const comments = [];
     const ids = new Set();
     for (const item of parsed) {
@@ -87,6 +92,7 @@ export function loadComments(dealId) {
     }
     return withoutDeletedComments(comments);
   } catch {
+    // Treat unreadable browser data as an empty discussion.
     return [];
   }
 }

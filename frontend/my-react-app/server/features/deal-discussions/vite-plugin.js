@@ -31,6 +31,7 @@ function routeMainApp(request, _response, next) {
 export function dealDiscussionsPlugin() {
   const preview = createDealPreviewMiddleware()
   const configure = (server) => {
+    // Handle the API and deal URLs first. The returned hook adds the fallback after Vite's own handlers.
     server.middlewares.use(preview)
     server.middlewares.use(routeDiscussion)
     return () => server.middlewares.use(routeMainApp)

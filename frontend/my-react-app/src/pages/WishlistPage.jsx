@@ -11,6 +11,7 @@ export default function WishlistPage() {
   const wishlist = useWishlist();
   const { deals } = useDeals();
   const submitters = useSubmitters();
+  // Pull current prices and votes into the saved rows as the live feed changes.
   const savedDeals = useMemo(() => wishlistDealRows(wishlist.items, deals), [wishlist.items, deals]);
 
   return <main className="account-deals-page" id="main">

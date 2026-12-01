@@ -12,6 +12,7 @@ function text(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+// Keep unknown prices separate from a known price of zero.
 function amount(value) {
   if ((typeof value !== "number" && typeof value !== "string") || (typeof value === "string" && !value.trim())) return null;
   const number = Number(value);
@@ -35,6 +36,8 @@ function priceLabel(price, currency) {
   return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
 }
 
+// Start with the saved listing, then use the preview to fill in missing fields.
+// A readable link label still gives older deals a title if the preview fails.
 function rowModel(deal, previews, submitters) {
   const link = externalUrl(deal.link);
   const metadata = previews.get(link);
@@ -52,6 +55,7 @@ function rowModel(deal, previews, submitters) {
     formattedPrice: priceLabel(price, text(savedPrice === null ? metadata?.currency : deal.currency)),
     images: [savedImage, externalUrl(metadata?.image)].filter(Boolean),
     date: dealDate(deal),
+    // On the wishlist, "Newest" means most recently saved.
     sortDate: dealDate({ dateSubmitted: deal.dateSaved }) || dealDate(deal),
     upvotes: dealVoteCount(deal.upvotes),
     hasPreview: previews.has(link),
@@ -61,10 +65,12 @@ function rowModel(deal, previews, submitters) {
 }
 
 function sortRows(rows, sort) {
+  // Break date ties by ID so rows with the same timestamp stay in a stable order.
   const newest = (a, b) => (b.sortDate?.getTime() || 0) - (a.sortDate?.getTime() || 0) || String(a.deal.id).localeCompare(String(b.deal.id));
   return [...rows].sort((a, b) => {
     if (sort === "upvotes") return b.upvotes - a.upvotes || newest(a, b);
     if (sort === "price-asc" || sort === "price-desc") {
+      // Leave unknown prices at the bottom in either direction.
       if (a.price === null && b.price !== null) return 1;
       if (b.price === null && a.price !== null) return -1;
       if (a.price !== null && b.price !== null && a.price !== b.price) return sort === "price-asc" ? a.price - b.price : b.price - a.price;
@@ -77,6 +83,7 @@ function DealRow({ model, onPreview, renderAction, showSubmitter, voting }) {
   const element = useRef(null);
   const [brokenImages, setBrokenImages] = useState([]);
   const image = model.images.find((url) => !brokenImages.includes(url));
+  // A broken saved image can trigger a lookup even if the other fields are complete.
   useDealPreview(model.link, !model.hasPreview && (model.needsPreview || !image), element, onPreview);
   return <li>
     <div className="deal-list-row">
@@ -113,6 +120,8 @@ function DealRow({ model, onPreview, renderAction, showSubmitter, voting }) {
   </li>;
 }
 
+// Pages share the rows and filters. Each caller provides the action or status
+// that belongs in its last column.
 export default function DealList({ deals = [], status = "ready", error = "", submitters = EMPTY_SUBMITTERS,
   heading = "All deals", sectionId = "deals", searchLabel = "Search deals", emptyText = "No deals yet.",
   showSubmitter = true, actionHeading = "", renderAction }) {
@@ -124,9 +133,11 @@ export default function DealList({ deals = [], status = "ready", error = "", sub
   const [previews, setPreviews] = useState(() => new Map());
   const voting = useDealVotes();
   const onPreview = useCallback((link, data) => {
+    // Remember failed lookups too so they don't start again on the next render.
     setPreviews((current) => current.has(link) ? current : new Map(current).set(link, data));
   }, []);
   const search = query.trim().toLowerCase();
+  // Rebuild the searchable text when a preview adds a title or description.
   const rows = useMemo(() => sortRows(deals.map((deal) => rowModel(deal, previews, submitters))
     .filter((row) => row.searchText.includes(search)), sort), [deals, previews, search, sort, submitters]);
 

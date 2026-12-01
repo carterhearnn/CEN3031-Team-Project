@@ -15,6 +15,7 @@
 .record-submit { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 4px; padding: 11px 22px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .record-submit:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
 .record-submit:disabled { opacity: .55; cursor: default; }
+/* Keep save feedback close to the form, where users can see it after submitting. */
 .record-message { margin: 18px 0 0; font-size: 13px; line-height: 1.6; }
 .record-message-success { color: var(--accent-strong); }
 .record-message-error { color: #b33a30; }

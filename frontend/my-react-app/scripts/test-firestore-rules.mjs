@@ -25,6 +25,7 @@ const environment = await initializeTestEnvironment({
   firestore: { host: match[1], port: Number(match[2]), rules: await readFile(join(root, 'firestore.rules'), 'utf8') },
 });
 const past = Timestamp.fromDate(new Date('2026-01-01T00:00:00Z'));
+// Each context has a different identity so we can try the same action across roles.
 const contexts = Object.fromEntries(['user', 'admin', 'owner', 'alias-admin', 'demoted-owner', 'invalid-role', 'new-user']
   .map((uid) => [uid, environment.authenticatedContext(uid).firestore()]));
 const anonymous = environment.unauthenticatedContext().firestore();
@@ -40,6 +41,7 @@ const voteRef = (db, uid, dealId) => doc(db, 'users', uid, 'dealVotes', dealId);
 const invalidVoteApprovals = [['missing', {}], ['null', { dateApproved: null }], ['false', { dateApproved: false }],
   ['empty', { dateApproved: '' }], ['text', { dateApproved: '2026-01-01' }]];
 function writeVote(db, uid, dealId, value, counts) {
+  // Keep both writes in a batch so each rule can see the final state of the other.
   const batch = writeBatch(db);
   if (value === 0) batch.delete(voteRef(db, uid, dealId));
   else batch.set(voteRef(db, uid, dealId), { value });
@@ -59,6 +61,7 @@ async function check(name, test) {
 
 try {
   await environment.clearFirestore();
+  // Seed profiles and existing records directly. The tests below use the real rules.
   await environment.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     for (const [uid, role] of [['user', 0], ['admin', 1], ['owner', 2], ['managed', 0]]) {

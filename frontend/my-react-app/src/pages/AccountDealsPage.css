@@ -1,5 +1,7 @@
+/* Wishlist and My Submissions use the same spacing around their deal lists. */
 .account-deals-page { padding: 32px 0 48px; min-width: 0; }
 .account-deals-page > .site-container > h1 { margin: 0 0 22px; font-size: 29px; line-height: 1.2; letter-spacing: -.9px; }
+/* Pending is the base badge color. The text names the status in every badge. */
 .submission-status { display: inline-block; padding: 4px 10px; border-radius: 12px; background: #f7f0dc; color: #684c17; font-size: 12px; font-weight: 700; }
 .submission-status-approved { background: var(--accent-soft); color: var(--accent-strong); }
 .submission-status-denied { background: #f5e6e2; color: #853b31; }
