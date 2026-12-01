@@ -86,7 +86,7 @@ export function readStructuredData($, pageUrl) {
     const url = identifier(typeof node === 'string' ? node : node?.['@id'] || node?.url)
     return url?.split('#')[0] === pageUrl.split('#')[0]
   }
-  const mainProduct = mainEntities.map(resolve).find((node) => hasType(node, 'product'))
+  const mainProduct = mainEntities.map((node) => resolve(node)).find((node) => hasType(node, 'product'))
   const uniqueProducts = [...new Set(products.map((product) => nodes.get(identifier(product['@id'])) || product))]
   const matchingProducts = uniqueProducts.filter((node) => !node.isVariantOf &&
     [node.url, node['@id'], node.mainEntityOfPage].some(matchesPage))
@@ -116,12 +116,13 @@ function uniquePrice(prices) {
 
 export function structuredPrice(structured, localCurrency) {
   const { product, resolve, matchesPage } = structured
-  const offers = values(product?.offers).map(resolve).filter((offer) => offer && typeof offer === 'object' && !restrictedPrice(offer))
+  const offers = values(product?.offers).map((offer) => resolve(offer))
+    .filter((offer) => offer && typeof offer === 'object' && !restrictedPrice(offer))
   const matchingOffers = offers.filter((offer) => matchesPage(offer.url))
   return uniquePrice((matchingOffers.length ? matchingOffers : offers).map((offer) => {
     const exact = parsePrice(offer.price, offer.priceCurrency, localCurrency)
     if (exact) return exact
-    const specifications = values(offer.priceSpecification).map(resolve)
+    const specifications = values(offer.priceSpecification).map((specification) => resolve(specification))
       .filter((specification) => specification && typeof specification === 'object' && !restrictedPrice(specification))
     const saleSpecifications = specifications.filter(({ priceType }) => /(^|[/:])SalePrice$/i.test(priceType || ''))
     const specified = uniquePrice((saleSpecifications.length ? saleSpecifications : specifications).map((specification) =>
