@@ -3,6 +3,7 @@ import { fetchProductPreview, productFields } from "./lib/productPreview.js";
 
 export { dealPath, DEAL_PREVIEW_PATH } from "./routes.js";
 export { fetchProductPreview as loadDealPreview } from "./lib/productPreview.js";
+export { productLinkTitle, productTitle } from "./lib/productPreview.js";
 
 export async function enrichDealRecord(record) {
   try {

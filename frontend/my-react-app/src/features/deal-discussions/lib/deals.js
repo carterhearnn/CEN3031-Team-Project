@@ -8,7 +8,7 @@ export function formatDate(value) {
 }
 
 export function formatPrice(price, currency) {
-  if (price === null || price === undefined || price === "") return "";
+  if (typeof price !== "number" && (typeof price !== "string" || !price.trim())) return "";
   const amount = Number(price);
   if (!Number.isFinite(amount) || amount < 0) return "";
   try {

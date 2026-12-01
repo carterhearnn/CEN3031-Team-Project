@@ -50,6 +50,8 @@ async function checkRoutes(base) {
     ['/leaderboard/', mainHtml],
     ['/wishlist', mainHtml],
     ['/wishlist/', mainHtml],
+    ['/my-submissions', mainHtml],
+    ['/my-submissions/', mainHtml],
     ['/deals', mainHtml],
     ['/dashboard', mainHtml],
     ['/account/preferences?tab=saved', mainHtml],

@@ -1,5 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
-import { dealPath } from "../features/deal-discussions/integration.js";
+import { dealPath, productLinkTitle, productTitle } from "../features/deal-discussions/integration.js";
+import DealVoteControls from "../shared/DealVoteControls.jsx";
+import { canVoteOnDeal, dealVoteCount, useDealVotes } from "../shared/dealVotes.js";
 import { externalUrl } from "../shared/urls.js";
 import { useDealPreview } from "./useDealPreview.js";
 import "./DealList.css";
@@ -24,19 +26,6 @@ function dealDate(deal) {
   return null;
 }
 
-function linkLabel(link) {
-  if (!link) return "Deal details";
-  const url = new URL(link);
-  const host = url.hostname.replace(/^www\./, "");
-  const segment = url.pathname.split("/").filter(Boolean)[0];
-  if (!segment) return `Deal from ${host}`;
-  let slug = segment;
-  try { slug = decodeURIComponent(segment); } catch { /* Keep invalid escapes as ordinary text. */ }
-  return /[-_]/.test(slug) && /[a-z]{3}/i.test(slug)
-    ? slug.replace(/[-_]+/g, " ")
-    : `Deal from ${host}`;
-}
-
 function priceLabel(price, currency) {
   if (price === null) return "";
   if (currency) {
@@ -49,23 +38,24 @@ function priceLabel(price, currency) {
 function rowModel(deal, previews, submitters) {
   const link = externalUrl(deal.link);
   const metadata = previews.get(link);
-  const savedTitle = text(deal.title);
-  const title = (savedTitle && !externalUrl(savedTitle) ? savedTitle : "") || text(metadata?.title) || linkLabel(link);
+  const savedTitle = productTitle(deal.title, link);
+  const title = savedTitle || productTitle(metadata?.title, link) || productLinkTitle(link);
   const merchant = text(deal.store) || (link ? new URL(link).hostname.replace(/^www\./, "") : "");
-  const price = amount(deal.price) ?? amount(metadata?.price);
-  const votes = Number(deal.upvotes);
+  const savedPrice = amount(deal.price);
+  const price = savedPrice ?? amount(metadata?.price);
+  const savedImage = externalUrl(deal.imageUrl);
   const userID = typeof deal.userID === "string" ? deal.userID.trim() :
     typeof deal.userID === "number" && Number.isFinite(deal.userID) ? String(deal.userID) : "";
   const submitter = submitters.get(userID) || "Unknown user";
   return {
     deal, link, title, merchant, price, submitter,
-    formattedPrice: priceLabel(price, text(deal.currency) || text(metadata?.currency)),
-    images: [externalUrl(deal.imageUrl), externalUrl(metadata?.image)].filter(Boolean),
+    formattedPrice: priceLabel(price, text(savedPrice === null ? metadata?.currency : deal.currency)),
+    images: [savedImage, externalUrl(metadata?.image)].filter(Boolean),
     date: dealDate(deal),
     sortDate: dealDate({ dateSubmitted: deal.dateSaved }) || dealDate(deal),
-    upvotes: Number.isFinite(votes) ? Math.max(0, votes) : 0,
+    upvotes: dealVoteCount(deal.upvotes),
     hasPreview: previews.has(link),
-    needsPreview: !savedTitle || !externalUrl(deal.imageUrl) || amount(deal.price) === null,
+    needsPreview: !savedTitle || !savedImage || savedPrice === null,
     searchText: [title, deal.link, merchant, submitter, deal.category, deal.description, metadata?.description].filter(Boolean).join(" ").toLowerCase(),
   };
 }
@@ -83,11 +73,11 @@ function sortRows(rows, sort) {
   });
 }
 
-function DealRow({ model, onPreview, renderAction }) {
+function DealRow({ model, onPreview, renderAction, showSubmitter, voting }) {
   const element = useRef(null);
   const [brokenImages, setBrokenImages] = useState([]);
-  useDealPreview(model.link, model.needsPreview && !model.hasPreview, element, onPreview);
   const image = model.images.find((url) => !brokenImages.includes(url));
+  useDealPreview(model.link, !model.hasPreview && (model.needsPreview || !image), element, onPreview);
   return <li>
     <div className="deal-list-row">
       <a ref={element} className="deal-list-main" href={model.deal.id ? dealPath(model.deal.id) : model.link || undefined}
@@ -102,18 +92,21 @@ function DealRow({ model, onPreview, renderAction }) {
             {model.merchant && <span>{model.merchant}</span>}
             {model.merchant && model.date && <span aria-hidden="true">·</span>}
             {model.date && <time dateTime={model.date.toISOString()}>{model.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>}
-            {(model.merchant || model.date) && <span aria-hidden="true">·</span>}
-            <span>Submitted by <span className="deal-list-submitter">{model.submitter}</span></span>
+            {showSubmitter && <>
+              {(model.merchant || model.date) && <span aria-hidden="true">·</span>}
+              <span>Submitted by <span className="deal-list-submitter">{model.submitter}</span></span>
+            </>}
           </p>
         </div>
       </a>
       <div className="deal-list-price">
         <span className="deal-list-sr-only">Price: </span>
-        {model.formattedPrice ? <strong>{model.formattedPrice}</strong> : <span className="deal-list-unavailable" aria-label="Price unavailable">—</span>}
+        {model.formattedPrice ? <strong>{model.formattedPrice}</strong> : model.link ?
+          <a className="deal-list-store-price" href={model.link} rel="noreferrer" aria-label={`Check price for ${model.title} at the store`}>Check price</a> :
+          <span className="deal-list-unavailable" aria-label="Price unavailable">—</span>}
       </div>
       <div className="deal-list-votes">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10v11H3V10h4Zm0 0 5-8a3 3 0 0 1 2 3l-1 5h6a2 2 0 0 1 2 2l-2 7a3 3 0 0 1-3 2H7" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
-        <span>{model.upvotes}<span className="deal-list-sr-only"> upvotes</span></span>
+        {canVoteOnDeal(model.deal) && <DealVoteControls deal={model.deal} voting={voting} />}
       </div>
       {renderAction && <div className="deal-list-actions">{renderAction(model)}</div>}
     </div>
@@ -121,13 +114,15 @@ function DealRow({ model, onPreview, renderAction }) {
 }
 
 export default function DealList({ deals = [], status = "ready", error = "", submitters = EMPTY_SUBMITTERS,
-  heading = "All deals", sectionId = "deals", searchLabel = "Search deals", emptyText = "No deals yet.", actionHeading = "", renderAction }) {
+  heading = "All deals", sectionId = "deals", searchLabel = "Search deals", emptyText = "No deals yet.",
+  showSubmitter = true, actionHeading = "", renderAction }) {
   const headingId = useId();
   const searchId = useId();
   const sortId = useId();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("newest");
   const [previews, setPreviews] = useState(() => new Map());
+  const voting = useDealVotes();
   const onPreview = useCallback((link, data) => {
     setPreviews((current) => current.has(link) ? current : new Map(current).set(link, data));
   }, []);
@@ -155,8 +150,9 @@ export default function DealList({ deals = [], status = "ready", error = "", sub
       <p className="deal-list-status" role="alert">{error || "Couldn't load deals. Refresh to try again."}</p> : rows.length === 0 ?
         <p className="deal-list-status">{search ? "No matching deals." : emptyText}</p> :
         <div className={`deal-list-panel${renderAction ? " deal-list-has-actions" : ""}`}>
-          <div className="deal-list-column-head" aria-hidden="true"><span>Deal</span><span>Price</span><span>Upvotes</span>{renderAction && <span>{actionHeading}</span>}</div>
-          <ul className="deal-list-rows">{rows.map((model) => <DealRow key={model.deal.wishlistID || model.deal.id} model={model} onPreview={onPreview} renderAction={renderAction} />)}</ul>
+          <div className="deal-list-column-head" aria-hidden="true"><span>Deal</span><span>Price</span><span>Votes</span>{renderAction && <span>{actionHeading}</span>}</div>
+          <ul className="deal-list-rows">{rows.map((model) => <DealRow key={model.deal.wishlistID || model.deal.id} model={model}
+            onPreview={onPreview} renderAction={renderAction} showSubmitter={showSubmitter} voting={voting} />)}</ul>
         </div>}
   </section>;
 }

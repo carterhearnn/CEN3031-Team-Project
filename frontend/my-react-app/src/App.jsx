@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import HomePage from "./home/HomePage.jsx";
 import GoogleLogin from "./login/login.jsx";
 import LeaderboardPage from "./pages/LeaderboardPage.jsx";
+import MySubmissionsPage from "./pages/MySubmissionsPage.jsx";
 import RecordPage from "./pages/RecordPage.jsx";
 import WishlistPage from "./pages/WishlistPage.jsx";
 import GatorByteLogo from "./shared/GatorByteLogo.jsx";
@@ -13,10 +14,12 @@ export default function App() {
   const isHome = pathname === "/" || pathname === "/index.html" || pathname === "/deals";
   const isLeaderboard = pathname === "/leaderboard";
   const isWishlist = pathname === "/wishlist";
-  const title = isSubmit ? "Add a Deal" : isLeaderboard ? "Leaderboard" : isWishlist ? "Wishlist" : "Deals";
+  const isMySubmissions = pathname === "/my-submissions";
+  const title = isSubmit ? "Add a Deal" : isLeaderboard ? "Leaderboard" : isWishlist ? "Wishlist" :
+    isMySubmissions ? "My Submissions" : "Deals";
 
   useEffect(() => {
-    document.title = `${title} | GatorByte`;
+    document.title = `${title} | GatorBytes`;
   }, [title]);
 
   return <div className="site-shell">
@@ -28,13 +31,15 @@ export default function App() {
           <a href="/" aria-current={isHome ? "page" : undefined}>Deals</a>
           <a href="/leaderboard" aria-current={isLeaderboard ? "page" : undefined}>Leaderboard</a>
           <a href="/wishlist" aria-current={isWishlist ? "page" : undefined}>Wishlist</a>
-          <GoogleLogin className="site-button site-button-secondary" />
+          <GoogleLogin className="site-button site-button-secondary" submissionsCurrent={isMySubmissions} />
           <a className="site-button site-button-primary" href="/submit" aria-current={isSubmit ? "page" : undefined}>Add a Deal <span aria-hidden="true">+</span></a>
         </nav>
       </div>
     </header>
 
-    {isSubmit ? <div id="main"><RecordPage /></div> : isLeaderboard ? <LeaderboardPage /> : isWishlist ? <WishlistPage /> : isHome ? <HomePage /> : <main className="site-container site-not-found" id="main">
+    {isSubmit ? <div id="main"><RecordPage /></div> :
+      isLeaderboard ? <LeaderboardPage /> : isWishlist ? <WishlistPage /> :
+      isMySubmissions ? <MySubmissionsPage /> : isHome ? <HomePage /> : <main className="site-container site-not-found" id="main">
       <h1>Page not found.</h1><a className="site-button site-button-primary" href="/">Back to home</a>
     </main>}
 
