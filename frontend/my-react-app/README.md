@@ -83,9 +83,6 @@ link reads the document by its ID.
 | Rankings | [Leaderboard.jsx](src/leaderboard/Leaderboard.jsx), [ranking.js](src/leaderboard/ranking.js) |
 | Deal detail, discussions, and metadata service | [DealPage.jsx](src/features/deal-discussions/DealPage.jsx), [Comments.jsx](src/features/deal-discussions/components/Comments.jsx), [deal-preview.js](server/features/deal-discussions/deal-preview.js) |
 
-The original carousel remains in `src/home/DealCarousel.jsx`. The deal feed
-now uses the reusable list.
-
 ## Preview service and hosting
 
 Submitting a URL calls the same-origin `/api/deal-preview?url=...` endpoint.
@@ -142,16 +139,3 @@ firebase deploy --only firestore:rules --project <your-project-id>
 - Sign-in and the current account's UID. [Firebase Authentication](https://firebase.google.com/docs/auth/web/start)
 - Listening for new snapshots from a filtered query. [Firestore realtime updates](https://firebase.google.com/docs/firestore/query-data/listen)
 - Saving related updates together and validating the resulting state. [Firestore transactions](https://firebase.google.com/docs/firestore/manage-data/transactions) · [Security Rules](https://firebase.google.com/docs/firestore/security/rules-conditions)
-
-## Development history
-
-- **Ethan** added the early prototype, live browsing, deal discussions, and
-  preview service. Later work added the list layout, wishlist, account and
-  role handling, Firestore rules and tests, My Submissions, deal votes,
-  metadata improvements, and branding. [PR #1](https://github.com/carterhearnn/CEN3031-Team-Project/pull/1) · [PR #5](https://github.com/carterhearnn/CEN3031-Team-Project/pull/5) · [PR #7](https://github.com/carterhearnn/CEN3031-Team-Project/pull/7) · [PR #9](https://github.com/carterhearnn/CEN3031-Team-Project/pull/9)
-- **Lawrence** set up the active React/Vite and Firestore app, added Google
-  and email/password sign-in, and built the earlier approval form.
-  [PR #2](https://github.com/carterhearnn/CEN3031-Team-Project/pull/2) · [PR #6](https://github.com/carterhearnn/CEN3031-Team-Project/pull/6) · [PR #8](https://github.com/carterhearnn/CEN3031-Team-Project/pull/8) · [PR #10](https://github.com/carterhearnn/CEN3031-Team-Project/pull/10)
-- **Carter** wrote the ranking logic, added commenter account names, and moved
-  review to the dedicated Deal Queue. Ethan integrated the rankings with the
-  page layout and deal links. [PR #4](https://github.com/carterhearnn/CEN3031-Team-Project/pull/4) · [PR #11](https://github.com/carterhearnn/CEN3031-Team-Project/pull/11) · [PR #12](https://github.com/carterhearnn/CEN3031-Team-Project/pull/12)
