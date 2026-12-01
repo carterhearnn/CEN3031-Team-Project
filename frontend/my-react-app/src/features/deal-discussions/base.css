@@ -1,4 +1,4 @@
-/* This entry belongs only to deal.html. Do not import the host application's CSS. */
+/* deal.html has its own page reset so it can load directly with its own styles. */
 :root {
   color-scheme: light;
   color: #192b21;
@@ -15,6 +15,7 @@ p { margin: 0; }
 #deal-root { width: 1126px; max-width: 100%; min-height: 100svh; margin: 0 auto; border-inline: 1px solid #d7ddd7; }
 .deal-page label { display: block; color: #192b21; }
 .deal-page button { color: inherit; }
+/* Give the shared sign-in button the look of the deal page navigation. */
 .deal-page .deal-login-button { padding: 9px 14px; border: 1px solid #d7ddd7; border-radius: 6px; color: #192b21; background: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
 .deal-page .deal-login-button:hover { border-color: #1f7a4d; color: #1f7a4d; }
 .deal-page select { padding: 8px; color: #192b21; background: #fff; border: 1px solid #d7ddd7; }

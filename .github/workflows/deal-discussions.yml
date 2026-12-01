@@ -26,6 +26,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/my-react-app/package-lock.json
       - run: npm ci
+      # Build first so the isolation check can read Vite's output manifest.
       - run: npm run build
       - run: npm run lint
       - run: npm run test:server

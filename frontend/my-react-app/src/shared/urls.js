@@ -1,3 +1,4 @@
+// Share the same link checks between submissions, previews, and retailer links.
 export function externalUrl(value) {
   try {
     const url = new URL(value);

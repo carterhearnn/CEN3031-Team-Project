@@ -53,6 +53,7 @@ export default function GoogleLogin({ className = "", submissionsCurrent = false
 
   useEffect(() => {
     if (!isOpen) return;
+    // Keep keyboard focus in the dialog while it's open and send it back on close.
     const previousFocus = document.activeElement;
     const accountElement = trigger.current?.closest(".login-account");
     const previousOverflow = document.body.style.overflow;
@@ -84,12 +85,14 @@ export default function GoogleLogin({ className = "", submissionsCurrent = false
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
+      // After sign-in, the old button is gone. Focus the button in its place.
       const target = previousFocus?.isConnected ? previousFocus : accountElement?.querySelector(".login-button");
       target?.focus();
     };
   }, [isOpen]);
 
   async function authenticate(action) {
+    // Both sign-in methods go through the same profile setup and error handling.
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
@@ -103,6 +106,7 @@ export default function GoogleLogin({ className = "", submissionsCurrent = false
       setEmail("");
       setName("");
     } catch (cause) {
+      // Signing in can succeed even if saving the profile fails.
       setError(signedIn
         ? "You're signed in, but your profile couldn't be saved. Try signing in again."
         : authError(cause));

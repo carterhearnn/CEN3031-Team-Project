@@ -17,6 +17,7 @@ function userName(user) {
 
 function dealTitle(deal) {
   if (typeof deal.title === "string" && deal.title.trim() && !externalUrl(deal.title)) return deal.title.trim();
+  // Older deals may only have a link. Try the readable path before the retailer name.
   const link = externalUrl(deal.link);
   if (!link) return "View deal";
   const url = new URL(link);
@@ -29,6 +30,7 @@ function dealTitle(deal) {
   return url.hostname.replace(/^www\./, "");
 }
 
+// Fetch both collections together. The ranking functions join them in memory.
 async function loadLeaderboard() {
   const [users, deals] = await Promise.all([
     getDocs(collection(db, "users")),
@@ -53,6 +55,7 @@ export default function Leaderboard() {
     }
   }
 
+  // Load once on entry. The refresh button fetches both collections again.
   useEffect(() => {
     let active = true;
     loadLeaderboard().then((result) => {
@@ -64,6 +67,7 @@ export default function Leaderboard() {
     return () => { active = false; };
   }, []);
 
+  // Both tabs rank the same results so switching tabs needs no extra reads.
   const names = new Map(data.users.map((user) => [user.userID, userName(user)]));
   const list = view === "users"
     ? rankUsers(data.users, data.deals)

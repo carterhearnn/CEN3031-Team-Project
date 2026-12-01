@@ -1,5 +1,6 @@
 export { externalUrl } from "../../../shared/urls.js";
 
+// Comments use milliseconds. Firestore listings use Timestamp objects.
 export function formatDate(value) {
   const date = typeof value === "number" ? new Date(value) : value?.toDate?.();
   return date instanceof Date && !Number.isNaN(date.getTime())
@@ -14,16 +15,18 @@ export function formatPrice(price, currency) {
   try {
     return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
   } catch {
+    // A retailer can supply a price even when its currency is missing or invalid.
     return `${amount}${currency ? ` ${currency}` : ""}`;
   }
 }
 
+// Storage keeps a flat list. Build reply groups for the discussion view.
 export function buildCommentTree(comments) {
   const nodes = new Map(comments.map((comment) => [comment.id, { ...comment, replies: [] }]));
   const roots = [];
   for (const node of nodes.values()) {
     const parent = nodes.get(node.parentId);
-    // Invalid historical data should never disappear or recurse forever.
+    // Show a broken thread at the top level if its parent is missing or loops back.
     let ancestor = parent;
     const visited = new Set([node.id]);
     while (ancestor && !visited.has(ancestor.id)) {
@@ -33,6 +36,7 @@ export function buildCommentTree(comments) {
     if (parent && !ancestor) parent.replies.push(node);
     else roots.push(node);
   }
+  // Pinned comments come first within each group. Break time ties by ID.
   const sort = (items) => {
     items.sort((a, b) => Number(b.pinned) - Number(a.pinned) ||
       (a.createdAt ?? 0) - (b.createdAt ?? 0) ||

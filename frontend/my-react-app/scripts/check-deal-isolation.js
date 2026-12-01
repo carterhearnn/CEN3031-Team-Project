@@ -90,6 +90,7 @@ function assertLoginStyles(source, label) {
 
 assertLoginStyles(readFileSync(sharedLoginCss, 'utf8'), 'src/login/Login.css')
 
+// Catch accidental dependencies in the source, even if the bundler drops them.
 for (const file of files(feature).filter((path) => /\.(?:js|jsx|css)$/.test(path))) {
   for (const dependency of imports(file)) {
     if (dependency.startsWith(`${feature}${sep}`)) continue
@@ -128,6 +129,7 @@ for (const file of dependencyGraph(join(root, 'src/main.jsx'))) {
   }
 }
 
+// Check the built pages as well. Shared chunks can load styles indirectly.
 const manifestPath = join(root, 'dist/.vite/manifest.json')
 assert.ok(existsSync(manifestPath), 'Run npm run build before checking bundle isolation')
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))

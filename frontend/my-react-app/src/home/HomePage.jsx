@@ -6,6 +6,7 @@ import { AddToWishlist } from "../wishlist/WishlistActions.jsx";
 import DealDeleteButton, { DealDeletionProvider } from "../shared/DealDeleteButton.jsx";
 import "./HomePage.css";
 
+// Reuse the deal list here and let the feed provide its own save and delete actions.
 export default function HomePage() {
   const { deals, status, error } = useDeals();
   const submitters = useSubmitters();

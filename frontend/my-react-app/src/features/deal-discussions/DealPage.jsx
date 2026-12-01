@@ -20,11 +20,14 @@ function Product({ deal }) {
   const storedImage = externalUrl(deal.imageUrl);
   const savedTitle = productTitle(deal.title, link);
   const savedPrice = formatPrice(deal.price, deal.currency);
+  // Older deals may only have a link. Look up the preview when a field is missing
+  // or the browser cannot load the saved image.
   const needsPreview = !deal.preview && Boolean(link) &&
     (!storedImage || brokenImages.includes(storedImage) || !savedTitle || !deal.description || !savedPrice);
 
   useEffect(() => {
     if (!needsPreview) return;
+    // Stop the request when the link changes or someone leaves the page.
     const controller = new AbortController();
     fetchProductPreview(link, { signal: controller.signal }).then((data) => {
       if (!controller.signal.aborted) setRemote({ link, status: "ready", data });
@@ -34,6 +37,7 @@ function Product({ deal }) {
     return () => controller.abort();
   }, [link, needsPreview]);
 
+  // Use a preview only for the link that requested it.
   const metadata = remote.link === link ? remote.data : null;
   const loadingPreview = needsPreview && (remote.link !== link || remote.status === "loading");
   const title = savedTitle || productTitle(metadata?.title, link) || productLinkTitle(link);
@@ -71,6 +75,7 @@ function Product({ deal }) {
         <div className="product-cta">
           {link && <a className="primary-button" href={link} rel="noreferrer">{deal.preview ? "Open example listing" : price || loadingPreview ? "View original deal" : "Check price at store"}</a>}
           <button className="secondary-button" type="button" onClick={async () => {
+          // Share this discussion page so the recipient can see the listing details.
           try { await navigator.clipboard.writeText(window.location.href); setShareStatus("Link copied."); }
           catch { setShareStatus("Couldn't copy. You can copy the link from your address bar."); }
         }}>Copy link</button>
@@ -85,6 +90,8 @@ function Product({ deal }) {
 export default function DealPage({ dealId, preview = false }) {
   const [{ deal, state }, setListing] = useState({ deal: null, state: "loading" });
 
+  // Keep the listing current while the page is open, including when it is deleted.
+  // The sample route uses a local record and skips the Firestore listener.
   useEffect(() => {
     if (preview) return;
     return watchDeal(dealId, (record) => {

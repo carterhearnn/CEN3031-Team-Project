@@ -10,6 +10,7 @@
 .deal-list-sort label { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .deal-list-sort select { max-width: 100%; min-height: 36px; padding: 7px 29px 7px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12px; cursor: pointer; }
 .deal-list-panel { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+/* Use the same columns for the heading and rows, including the optional action. */
 .deal-list-column-head, .deal-list-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 120px; align-items: center; column-gap: 18px; }
 .deal-list-has-actions .deal-list-column-head, .deal-list-has-actions .deal-list-row { grid-template-columns: minmax(0, 1fr) 112px 120px 140px; }
 .deal-list-column-head { padding: 11px 20px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 600; }
@@ -31,6 +32,7 @@
 .deal-list-unavailable { color: var(--muted); font-size: 16px; }
 .deal-list-price .deal-list-store-price { color: var(--accent-strong); font-size: 12px; text-underline-offset: 3px; }
 .deal-list-price .deal-list-store-price:hover { text-decoration: underline; }
+/* The same vote controls have their own layout on the deal detail page. */
 .deal-list-votes { min-width: 0; text-align: center; }
 .deal-list-votes .deal-vote-buttons { display: inline-flex; align-items: center; padding: 2px; border-radius: 20px; background: var(--surface-2); color: var(--ink); }
 .deal-list-votes .deal-vote-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
@@ -56,6 +58,7 @@
 .deal-list-status { margin: 0; padding: 40px 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 14px; }
 .deal-list-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
+/* Give the product its own row above the price, votes, and actions on phones. */
 @media (max-width: 680px) {
   .deal-list-heading { align-items: flex-start; gap: 16px; margin-bottom: 16px; }
   .deal-list-heading h1 { width: 100%; font-size: 26px; }

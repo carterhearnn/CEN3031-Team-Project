@@ -15,6 +15,7 @@ export default function RecordPage() {
   const [values, setValues] = useState(emptyValues);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState(null);
+  // Lock the submission right away, even before the button rerenders.
   const pending = useRef(false);
   const mounted = useRef(true);
   const latestAccount = useRef(account);
@@ -40,6 +41,7 @@ export default function RecordPage() {
     setMessage(null);
 
     try {
+      // Check that the live sign-in matches the account the form is showing.
       const startingAccount = latestAccount.current;
       if (!startingAccount.user || auth.currentUser?.uid !== startingAccount.user.uid) throw new Error("Log in to submit a deal.");
       if (startingAccount.loading || startingAccount.error) throw new Error("Your account permissions are unavailable. Please try again.");
@@ -55,6 +57,7 @@ export default function RecordPage() {
         current.loading || current.error || current.role !== startingAccount.role) {
         throw new Error("Your account or permissions changed. Please submit the deal again.");
       }
+      // A retailer can block its preview. The product link is enough to save the deal.
       const enriched = await enrichDealRecord(record);
       await addDoc(collection(db, "deals"), mergeDealMetadata(record, enriched));
       if (mounted.current) {

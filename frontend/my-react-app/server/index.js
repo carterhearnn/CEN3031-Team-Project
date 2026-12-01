@@ -22,6 +22,7 @@ const types = {
 
 export function createAppServer({ dist = defaultDist, preview } = {}) {
   const root = resolve(dist)
+  // Give the preview API the first pass. This handler serves the built app afterward.
   const middleware = createDealPreviewMiddleware(preview ? { preview } : {})
   return createServer((request, response) => {
     middleware(request, response, async () => {
@@ -29,6 +30,7 @@ export function createAppServer({ dist = defaultDist, preview } = {}) {
         const rawPathname = new URL(request.url, 'http://localhost').pathname
         const pathname = decodeURIComponent(rawPathname)
         const discussionRoute = isDealDiscussionPath(rawPathname)
+        // Unknown API routes should return a real 404 so callers can handle the error.
         if (pathname.startsWith('/api/')) {
           response.writeHead(404).end('Not found')
           return
@@ -37,15 +39,18 @@ export function createAppServer({ dist = defaultDist, preview } = {}) {
           response.writeHead(405, { Allow: 'GET, HEAD' }).end('Method not allowed')
           return
         }
+        // Deal links have their own HTML entry, even when a deal ID contains a dot.
         let file = discussionRoute
           ? resolve(root, 'deal.html')
           : resolve(root, `.${pathname.replace(/\\/g, '/')}`)
+        // Resolve the full path before checking that it stays inside the build folder.
         if (file !== root && !file.startsWith(`${root}${sep}`)) {
           response.writeHead(404).end('Not found')
           return
         }
         let info = await stat(file).catch(() => null)
         if (!info?.isFile()) {
+          // Extensionless app URLs can use index.html. Missing assets need their 404.
           if (discussionRoute || extname(pathname)) {
             response.writeHead(404).end('Not found')
             return
@@ -58,6 +63,7 @@ export function createAppServer({ dist = defaultDist, preview } = {}) {
           'Content-Length': info.size,
           'X-Content-Type-Options': 'nosniff',
         })
+        // HEAD requests need the same headers as GET and can skip reading the file.
         if (request.method === 'HEAD') response.end()
         else createReadStream(file).on('error', () => response.destroy()).pipe(response)
       } catch {
@@ -67,6 +73,7 @@ export function createAppServer({ dist = defaultDist, preview } = {}) {
   })
 }
 
+// Tests import the server factory and pick their own port.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 4173)
   const host = process.env.HOST || '127.0.0.1'

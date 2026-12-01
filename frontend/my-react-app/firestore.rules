@@ -6,6 +6,7 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Keep this in step with the app. Older profiles store the role in userStatus.
     function configuredRole(data) {
       return data.get('userState', data.get('userStatus', 0));
     }
@@ -83,6 +84,7 @@ service cloud.firestore {
         && (!('price' in data) || ((data.price is int || data.price is float) && data.price >= 0));
     }
 
+    // Regular submissions get the signed-in UID and Firestore's commit time.
     function ownDealDefaults(data) {
       return data.userID == request.auth.uid
         && data.dateSubmitted == request.time
@@ -93,6 +95,7 @@ service cloud.firestore {
       return data.keys().hasOnly(['value']) && data.value is int && data.value in [-1, 1];
     }
 
+    // The old and new choices tell us exactly how each total should change.
     function matchesVoteChange(before, after, previousVote, nextVote) {
       let upvotes = before.get('upvotes', 0);
       let downvotes = before.get('downvotes', 0);
@@ -105,6 +108,7 @@ service cloud.firestore {
         && after.downvotes == downvotes - (previousVote == -1 ? 1 : 0) + (nextVote == -1 ? 1 : 0);
     }
 
+    // Check the voter's document as it will look after all writes in the commit.
     function validDealVoteUpdate(dealId) {
       let path = /databases/$(database)/documents/users/$(request.auth.uid)/dealVotes/$(dealId);
       let previous = exists(path) ? get(path).data : null;
@@ -115,6 +119,7 @@ service cloud.firestore {
           previous == null ? 0 : previous.value, next == null ? 0 : next.value);
     }
 
+    // Check the listing too, so writing a vote by itself can't change the choice.
     function validVoteDocumentChange(dealId, previousVote, nextVote) {
       let path = /databases/$(database)/documents/deals/$(dealId);
       return exists(path) && existsAfter(path)
@@ -172,6 +177,7 @@ service cloud.firestore {
     }
 
     match /deals/{dealId} {
+      // The feed filters for approved deals. A direct detail link can read its record.
       allow read: if true;
       allow create: if signedIn() && validDeal(request.resource.data)
         && request.resource.data.get('downvotes', 0) == 0
@@ -191,6 +197,7 @@ service cloud.firestore {
     }
 
     match /wishlist/{wishlistId} {
+      // The wishlist page queries by this same account UID.
       allow read: if signedIn() && (isOwner() || resource.data.userID == request.auth.uid);
       allow create: if signedIn() && validWishlist(request.resource.data)
         && (isOwner() || request.resource.data.userID == request.auth.uid);

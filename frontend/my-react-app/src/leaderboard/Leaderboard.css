@@ -10,6 +10,7 @@
 .lb-tabs button:hover { color: var(--accent); }
 .lb-refresh:focus-visible, .lb-tabs button:focus-visible, .lb-main a:focus-visible { outline: 3px solid #1f7a4d55; outline-offset: 2px; }
 .lb-list { margin: 16px 0 0; padding: 0; list-style: none; }
+/* Let the title take the flexible space so long names leave the rank and score visible. */
 .lb-row { display: grid; grid-template-columns: 21px minmax(0, 1fr) auto; align-items: start; gap: 9px; padding: 13px 0; border-top: 1px solid var(--line); }
 .lb-row:last-child { padding-bottom: 0; }
 .lb-rank { display: grid; place-items: center; width: 21px; height: 23px; margin-top: 1px; border-radius: 4px; background: var(--surface-2); color: var(--accent-strong); font-size: 11px; line-height: 1; font-weight: 700; }

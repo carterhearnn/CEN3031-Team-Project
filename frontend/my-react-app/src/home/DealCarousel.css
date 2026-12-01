@@ -1,3 +1,4 @@
+/* Styles for the earlier scrolling-card feed in DealCarousel. */
 .home-deal-strip { min-width: 0; margin: 0; padding: 0; scroll-margin-top: 94px; }
 .home-deal-strip-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .home-deal-strip-toolbar { display: flex; align-items: center; gap: 16px; min-width: 0; }
@@ -10,6 +11,7 @@
 .home-deal-strip-controls button { display: inline-grid; place-items: center; min-width: 33px; height: 33px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 11px; cursor: pointer; }
 .home-deal-strip-controls button:disabled { opacity: .4; cursor: default; }
 .home-deal-strip-controls button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+/* Native scrolling lets a swipe stop at the edge of a card. */
 .home-deal-track { display: flex; gap: 16px; min-width: 0; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; padding: 2px 1px 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .home-deal-track > .home-deal-card { flex: 0 0 224px; scroll-snap-align: start; }
 .home-deal-card { display: flex; min-width: 0; min-height: 210px; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--surface); text-decoration: none; text-align: left; transition: border-color .15s ease; }

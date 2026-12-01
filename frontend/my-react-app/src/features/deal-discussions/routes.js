@@ -5,6 +5,7 @@ export function dealPath(id) {
 }
 
 export function resolveDealRoute(pathname) {
+  // The sample has its own discussion ID, so its comments stay separate.
   if ([DEAL_PREVIEW_PATH, `${DEAL_PREVIEW_PATH}/`, "/deal.html"].includes(pathname)) {
     return { dealId: "layout-preview", preview: true };
   }
@@ -12,6 +13,7 @@ export function resolveDealRoute(pathname) {
   if (!match) return null;
   try {
     const dealId = decodeURIComponent(match[1]);
+    // An encoded slash would turn the ID into multiple Firestore path segments.
     return dealId && !dealId.includes("/") ? { dealId, preview: false } : null;
   } catch {
     return null;

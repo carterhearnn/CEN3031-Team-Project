@@ -7,6 +7,7 @@ import { loadComments, MAX_COMMENT_LENGTH, sanitizeCommentBody, storageKey, togg
 // Comments posted before sign-in was required used this placeholder author.
 const LEGACY_AUTHOR_ID = "preview-you";
 
+// Top-level comments and replies use the same form. A reply carries its parent ID.
 function Composer({ parentId = null, onPost, onCancel }) {
   const [body, setBody] = useState("");
   const inputId = useId();
@@ -40,12 +41,14 @@ function countReplies(replies) {
   return replies.reduce((total, reply) => total + 1 + countReplies(reply.replies), 0);
 }
 
+// Each thread keeps its own expansion and delete confirmation state.
 function Comment({ comment, currentUserId, canModerate, onPost, onChange, depth = 0 }) {
   const [replying, setReplying] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const repliesId = useId();
   const composerId = useId();
+  // Old guest posts have no account ID, so they remain removable in this browser.
   const canDelete = canModerate || comment.authorId === LEGACY_AUTHOR_ID ||
     Boolean(currentUserId && comment.authorId === currentUserId);
   const replyCount = countReplies(comment.replies);
@@ -102,6 +105,7 @@ export default function Comments({ dealId }) {
   const canPost = Boolean(user && !loading && !error);
   const canModerate = Boolean(user && !loading && !error && (role === ADMIN || role === OWNER));
   const [storageError, setStorageError] = useState("");
+  // Pick up changes from another tab or when the browser restores a cached page.
   useEffect(() => {
     const sync = (event) => {
       if (event.key === storageKey(dealId) || event.key === null) setComments(loadComments(dealId));
@@ -117,6 +121,8 @@ export default function Comments({ dealId }) {
     };
   }, [dealId]);
   const save = (next) => {
+    // Keep the page usable even if the browser blocks storage. When saving,
+    // move replies to deleted comments to the nearest surviving thread.
     setComments(next);
     try {
       localStorage.setItem(storageKey(dealId), JSON.stringify(withoutDeletedComments(next)));
@@ -128,6 +134,7 @@ export default function Comments({ dealId }) {
   const onPost = (body, parentId) => {
     const text = sanitizeCommentBody(body);
     if (!text || !canPost) return;
+    // The account supplies the name and owner ID. The message stays in this browser.
     save([...comments, {
       id: crypto.randomUUID(), body: text, parentId, authorId: user.uid, authorName: accountName(user, profile),
       createdAt: Date.now(), pinned: false, deleted: false, score: 0, vote: 0,

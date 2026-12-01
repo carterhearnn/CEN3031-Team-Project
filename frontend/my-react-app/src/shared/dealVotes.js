@@ -6,6 +6,7 @@ import { auth, db } from "../firebase.js";
 const emptyVotes = new Map();
 
 export function canVoteOnDeal(deal) {
+  // Older approved deals may have a timestamp but no status field.
   return deal?.dateApproved instanceof Timestamp && deal.status !== "denied";
 }
 
@@ -27,10 +28,12 @@ function voteMessage(error) {
 }
 
 async function saveVote(uid, dealId, requested, accountIsCurrent) {
+  // Keep one choice per account and deal. The listing holds the totals for the feed.
   const deal = doc(db, "deals", dealId);
   const vote = doc(db, "users", uid, "dealVotes", dealId);
 
   await runTransaction(db, async (transaction) => {
+    // Firestore can retry this work, so check the account inside the transaction.
     if (!accountIsCurrent()) throw new Error("Your account changed. Please try again.");
     const [dealSnapshot, voteSnapshot] = await Promise.all([transaction.get(deal), transaction.get(vote)]);
     if (!accountIsCurrent()) throw new Error("Your account changed. Please try again.");
@@ -44,6 +47,7 @@ async function saveVote(uid, dealId, requested, accountIsCurrent) {
       throw new Error("This listing's votes need to be repaired before you can vote.");
     }
 
+    // Clicking the current vote clears it. Switching sides changes both counters.
     const next = previous === requested ? 0 : requested;
     const upDelta = Number(next === 1) - Number(previous === 1);
     const downDelta = Number(next === -1) - Number(previous === -1);
@@ -51,6 +55,7 @@ async function saveVote(uid, dealId, requested, accountIsCurrent) {
       throw new Error("This listing's votes need to be repaired before you can vote.");
     }
 
+    // The choice and both counter changes have to reach Firestore together.
     transaction.update(deal, { upvotes: increment(upDelta), downvotes: increment(downDelta) });
     if (next === 0) transaction.delete(vote);
     else transaction.set(vote, { value: next });
@@ -69,6 +74,7 @@ export function useDealVotes() {
     let unsubscribeVotes;
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       if (!active) return;
+      // Each sign-in gets its own listener and UI state.
       const current = ++epoch.generation;
       unsubscribeVotes?.();
       unsubscribeVotes = undefined;
@@ -111,6 +117,7 @@ export function useDealVotes() {
   async function vote(dealId, direction) {
     if (!dealId || (direction !== 1 && direction !== -1)) return;
     const { uid, generation: current, status } = session;
+    // A double click on one listing should leave votes on other listings available.
     const key = JSON.stringify([current, dealId]);
     const sessionIsCurrent = () => lifecycle.current.generation === current;
     const accountIsCurrent = () => sessionIsCurrent() && auth.currentUser?.uid === uid;

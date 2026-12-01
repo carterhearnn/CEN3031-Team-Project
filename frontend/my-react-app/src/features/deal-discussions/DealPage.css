@@ -19,6 +19,7 @@
 .deal-nav > a:last-child { color: var(--deal-muted); font-size: 12px; }
 .deal-nav a:hover { color: var(--deal-green); }
 
+/* On wider screens, the product and discussion panels scroll independently. */
 .deal-post {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr);
@@ -42,6 +43,7 @@
 .deal-page .product-details h1 { margin: 0 0 14px; font: 650 clamp(24px, 2.8vw, 32px)/1.18 Arial, Helvetica, sans-serif; letter-spacing: -1px; color: var(--deal-ink); overflow-wrap: anywhere; }
 .product-price { margin-bottom: 14px; color: var(--deal-green); font-size: 26px; font-weight: 700; letter-spacing: -.6px; }
 .product-price span { display: block; font-size: 10px; font-weight: 400; letter-spacing: 0; color: var(--deal-muted); }
+/* These styles cover votes on the deal itself. Comment votes are styled below. */
 .product-details .deal-vote-controls { margin: 0 0 18px; }
 .product-details .deal-vote-buttons { display: inline-flex; align-items: center; padding: 2px; border-radius: 20px; background: #eef3ea; color: var(--deal-ink); }
 .product-details .deal-vote-button { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--deal-muted); cursor: pointer; }
@@ -73,6 +75,7 @@
 .share-status { margin-top: 8px; color: var(--deal-muted); font-size: 11px; }
 .share-status:empty { margin: 0; }
 
+/* The thread list scrolls between the fixed header and composer. */
 .discussion { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid #dce3d8; background: #fff; }
 .discussion-header { flex: 0 0 auto; padding: 20px 20px 14px; border-bottom: 1px solid #e5eae1; }
 .discussion-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -102,6 +105,7 @@
 .deal-page .vote-button.is-downvoted { color: #a25036; background: #f9eee8; }
 .vote-score { min-width: 19px; color: #4d5f47; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
 .deal-page .danger-button:hover { color: #a93229; background: #fff1ed; }
+/* Use less indentation on deeper replies to leave space for the message. */
 .comment-replies { margin: 8px 0 0 14px; padding-left: 12px; border-left: 1px solid #dde7d8; }
 .comment-replies .comment-replies { margin-left: 3px; padding-left: 8px; }
 .replies-control { padding-top: 5px; }
@@ -133,6 +137,7 @@
   .comments-scroll { padding-right: 16px; padding-left: 16px; }
 }
 
+/* Stack the panels on small screens and keep long discussions scrollable. */
 @media (max-width: 720px) {
   .deal-page { padding: 0 14px 20px; }
   .deal-nav { min-height: 68px; }

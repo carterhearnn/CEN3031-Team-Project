@@ -1,3 +1,4 @@
+// Keep the wordmark here so the main app and the separate deal page match.
 const wordmarkStyle = {
   display: "inline-flex",
   alignItems: "center",

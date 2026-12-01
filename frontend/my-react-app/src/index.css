@@ -6,6 +6,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* Leave room for the sticky header when the browser jumps to a section. */
 html { scroll-padding-top: 90px; }
 body { margin: 0; }
 #root { min-height: 100svh; }

@@ -1,5 +1,6 @@
 import { externalUrl } from "./deals.js";
 
+// Skip placeholder titles so a later preview can supply the real product name.
 export function productTitle(value, link) {
   if (typeof value !== "string" || externalUrl(value)) return "";
   const title = value.trim();
@@ -18,6 +19,7 @@ function titleFromSlug(segment) {
   }
 }
 
+// Work from the retailer's URL when the product page has no usable title.
 export function productLinkTitle(link) {
   if (!link) return "Deal details";
   const { hostname, pathname } = new URL(link);
@@ -37,6 +39,7 @@ export function productLinkTitle(link) {
 export async function fetchProductPreview(link, { signal } = {}) {
   const url = externalUrl(link);
   if (!url) throw new Error("Enter an http or https product link.");
+  // Both the page and the timeout can stop the same request.
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
@@ -56,6 +59,7 @@ export async function fetchProductPreview(link, { signal } = {}) {
   }
 }
 
+// Keep only the fields the submission can save. A missing price stays absent.
 export function productFields(preview) {
   const fields = {};
   const image = externalUrl(preview?.image);

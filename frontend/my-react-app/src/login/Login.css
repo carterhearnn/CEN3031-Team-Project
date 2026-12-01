@@ -1,3 +1,4 @@
+/* Both page entries use this component, so keep the styles under .login-* classes. */
 .login-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
 .login-account .login-account-name { max-width: 145px; overflow: hidden; color: var(--accent-strong, #135f3a); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-overflow: ellipsis; white-space: nowrap; }
 .login-account .login-account-name:hover, .login-account .login-account-name[aria-current="page"] { text-decoration-thickness: 2px; }
