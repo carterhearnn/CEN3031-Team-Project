@@ -3,7 +3,11 @@
 .submission-status { display: inline-block; padding: 4px 10px; border-radius: 12px; background: #f7f0dc; color: #684c17; font-size: 12px; font-weight: 700; }
 .submission-status-approved { background: var(--accent-soft); color: var(--accent-strong); }
 .submission-status-denied { background: #f5e6e2; color: #853b31; }
+.queue-actions { display: grid; justify-items: center; gap: 6px; }
+.queue-actions .queue-deny { color: #a32d24; }
+.queue-actions .queue-deny:hover:not(:disabled) { border-color: #ddaea7; background: #fff3ef; }
 @media (max-width: 600px) {
+  .queue-actions { justify-items: start; grid-auto-flow: column; }
   .account-deals-page { padding: 24px 0 32px; }
   .account-deals-page > .site-container > h1 { font-size: 26px; }
 }
