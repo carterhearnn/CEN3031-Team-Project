@@ -2,10 +2,13 @@ import { useEffect } from "react";
 import HomePage from "./home/HomePage.jsx";
 import GoogleLogin from "./login/login.jsx";
 import LeaderboardPage from "./pages/LeaderboardPage.jsx";
+import AdminQueuePage from "./pages/AdminQueuePage.jsx";
 import MySubmissionsPage from "./pages/MySubmissionsPage.jsx";
 import RecordPage from "./pages/RecordPage.jsx";
 import WishlistPage from "./pages/WishlistPage.jsx";
 import GatorByteLogo from "./shared/GatorByteLogo.jsx";
+import { ADMIN, OWNER } from "./login/roles.js";
+import { useAccount } from "./login/useAccount.js";
 import "./App.css";
 
 export default function App() {
@@ -15,8 +18,11 @@ export default function App() {
   const isLeaderboard = pathname === "/leaderboard";
   const isWishlist = pathname === "/wishlist";
   const isMySubmissions = pathname === "/my-submissions";
+  const isDealQueue = pathname === "/deal-queue";
+  const { user, role, loading, error } = useAccount();
+  const canReview = Boolean(user && !loading && !error && (role === ADMIN || role === OWNER));
   const title = isSubmit ? "Add a Deal" : isLeaderboard ? "Leaderboard" : isWishlist ? "Wishlist" :
-    isMySubmissions ? "My Submissions" : "Deals";
+    isMySubmissions ? "My Submissions" : isDealQueue ? "Deal Queue (Admin Only)" : "Deals";
 
   useEffect(() => {
     document.title = `${title} | GatorBytes`;
@@ -31,6 +37,7 @@ export default function App() {
           <a href="/" aria-current={isHome ? "page" : undefined}>Deals</a>
           <a href="/leaderboard" aria-current={isLeaderboard ? "page" : undefined}>Leaderboard</a>
           <a href="/wishlist" aria-current={isWishlist ? "page" : undefined}>Wishlist</a>
+          {canReview && <a href="/deal-queue" aria-current={isDealQueue ? "page" : undefined}>Deal Queue (Admin Only)</a>}
           <GoogleLogin className="site-button site-button-secondary" submissionsCurrent={isMySubmissions} />
           <a className="site-button site-button-primary" href="/submit" aria-current={isSubmit ? "page" : undefined}>Add a Deal <span aria-hidden="true">+</span></a>
         </nav>
@@ -39,7 +46,7 @@ export default function App() {
 
     {isSubmit ? <div id="main"><RecordPage /></div> :
       isLeaderboard ? <LeaderboardPage /> : isWishlist ? <WishlistPage /> :
-      isMySubmissions ? <MySubmissionsPage /> : isHome ? <HomePage /> : <main className="site-container site-not-found" id="main">
+      isMySubmissions ? <MySubmissionsPage /> : isDealQueue ? <AdminQueuePage /> : isHome ? <HomePage /> : <main className="site-container site-not-found" id="main">
       <h1>Page not found.</h1><a className="site-button site-button-primary" href="/">Back to home</a>
     </main>}
 
