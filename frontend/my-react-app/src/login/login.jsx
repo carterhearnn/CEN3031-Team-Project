@@ -1,4 +1,5 @@
 // ref: https://firebase.google.com/docs/firestore/security/rules-structure
+// login screen using firebase auth, with Google and email/password sign-in options
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,11 +15,11 @@ import { accountName, useAccount } from "./useAccount.js";
 import { ensureUserProfile } from "./profile.js";
 import "./Login.css";
 
-function authError(error) {
+function authError(error) { // sets up basic error messages on the login screen
   switch (error.code) {
     case "auth/invalid-credential":
     case "auth/wrong-password":
-    case "auth/user-not-found": return "The email or password is incorrect.";
+    case "auth/user-not-found": return "The email or password is incorrect.";  // important to not distinguish whether the email OR password specifically is incorrect
     case "auth/email-already-in-use": return "An account already exists for this email.";
     case "auth/weak-password": return "Use a password with at least 6 characters.";
     case "auth/popup-closed-by-user":
@@ -105,7 +106,7 @@ export default function GoogleLogin({ className = "", submissionsCurrent = false
     } catch (cause) {
       setError(signedIn
         ? "You're signed in, but your profile couldn't be saved. Try signing in again."
-        : authError(cause));
+        : authError(cause)); // displays login related error message
     } finally {
       pending.current = false;
       setBusy(false);
