@@ -11,6 +11,7 @@ import {
   createPreviewService,
   extractAmazonAsin,
   fetchAmazonThumbnail,
+  fetchKohlsThumbnail,
   fetchPreviewHtml,
   isPublicAddress,
   parseProductMetadata,
@@ -200,12 +201,81 @@ test('falls back to social tags, resolves image URLs, and decodes HTML entities'
 test('extracts Amazon product image, title, price, and dynamic image alternatives', () => {
   const result = parseProductMetadata(`<span id="productTitle">  USB Charger </span>
     <div id="imgTagWrapperId"><img id="landingImage" src="data:image/png;base64,none" data-old-hires="https://m.media-amazon.com/images/I/product.jpg"></div>
-    <span class="a-price"><span class="a-offscreen">$19.99</span></span>`, 'https://www.amazon.com/dp/B012345678')
+    <div id="corePrice_feature_div"><span class="a-price a-text-price"><span class="a-offscreen">$29.99</span></span>
+    <span class="a-price"><span class="a-offscreen">$19.99</span></span></div>`, 'https://www.amazon.com/dp/B012345678')
   assert.equal(result.image, 'https://m.media-amazon.com/images/I/product.jpg')
   assert.equal(result.title, 'USB Charger')
-  assert.equal(result.price, '$19.99')
+  assert.equal(result.price, '19.99')
+  assert.equal(result.currency, 'USD')
   const dynamic = parseProductMetadata(`<img id="landingImage" data-a-dynamic-image='{ "https://m.media-amazon.com/photo.jpg": [1000,1000] }'>`, 'https://amazon.com/dp/B012345678')
   assert.equal(dynamic.image, 'https://m.media-amazon.com/photo.jpg')
+})
+
+test('reads split Amazon buy-box prices and ignores crossed-out list prices', () => {
+  const result = parseProductMetadata(`<div id="corePriceDisplay_mobile_feature_div">
+    <span class="a-price a-text-price"><span class="a-offscreen">2.499,99 €</span></span>
+    <span class="a-price priceToPay"><span class="a-price-whole">1.299<span class="a-price-decimal">,</span></span>
+    <span class="a-price-fraction">50</span><span class="a-price-symbol">€</span></span></div>`,
+  'https://www.amazon.de/dp/B012345678')
+  assert.equal(result.price, '1299.5')
+  assert.equal(result.currency, 'EUR')
+})
+
+test('resolves the primary listing, referenced images and offers, and localized prices', () => {
+  const graph = { '@graph': [
+    { '@type': 'Product', name: 'Recommended product', offers: { price: 2.50 } },
+    { '@type': 'ItemPage', mainEntity: { '@id': '#product' } },
+    { '@type': 'Product', '@id': '#product', name: 'Main product', image: ['data:image/svg+xml,invalid', { '@id': '#photo' }], offers: { '@id': '#offer' } },
+    { '@type': 'ImageObject', '@id': '#photo', contentUrl: '/product.jpg' },
+    { '@type': 'Offer', '@id': '#offer', priceCurrency: 'EUR', priceSpecification: [
+      { price: '2.000,00 €', priceType: 'https://schema.org/StrikethroughPrice' },
+      { price: '999,99 €', validForMemberTier: 'Gold' },
+      { price: '1.203,50 €', priceType: 'https://schema.org/SalePrice' },
+    ] },
+  ] }
+  const result = parseProductMetadata(`<script type="application/ld+json">${JSON.stringify(graph)}</script>`, 'https://store.example/product')
+  assert.equal(result.title, 'Main product')
+  assert.equal(result.image, 'https://store.example/product.jpg')
+  assert.equal(result.price, '1203.5')
+  assert.equal(result.currency, 'EUR')
+})
+
+test('supports visible microdata but skips price ranges, crossed-out prices, and recommendations', () => {
+  const result = parseProductMetadata(`<div itemscope itemtype="https://schema.org/Offer">
+    <link itemprop="image" href="/product.jpg"><meta itemprop="priceCurrency" content="USD">
+    <del><span itemprop="price">$1,500.00</span></del>
+    <span itemprop="price">$1,299.95</span></div>`, 'https://store.example/product')
+  assert.equal(result.image, 'https://store.example/product.jpg')
+  assert.equal(result.price, '1299.95')
+  assert.equal(result.currency, 'USD')
+  assert.equal(parseProductMetadata('<meta itemprop="price" content="$50-$75">', 'https://store.example/product').price, null)
+  const ranges = parseProductMetadata(`<script type="application/ld+json">{"@type":"Product","offers":
+    {"@type":"AggregateOffer","lowPrice":"50","highPrice":"100","priceCurrency":"USD"}}</script>`, 'https://store.example/product')
+  assert.equal(ranges.price, null)
+  assert.equal(parseProductMetadata('<aside><span class="a-price"><span class="a-offscreen">$2</span></span></aside>',
+    'https://www.amazon.com/dp/B012345678').price, null)
+})
+
+test('extracts the exact Slickdeals final price for the matching listing', () => {
+  const html = `
+    <script>var dataLayer={"product":{"threadId":20448657,"finalPrice":"64.79","listPrice":"199.99"}};var gtmDl = gtmDl || [];</script>
+    <h1>Air Fryer + $15 Kohl's Cash $64.79 + Free Shipping</h1>
+    <h2 data-qa="ddp-final-price">$65</h2><h3 data-qa="ddp-list-price">$200</h3>`
+  const deal = parseProductMetadata(html, 'https://slickdeals.net/f/20448657-cuisinart-air-fryer')
+  assert.equal(deal.price, '64.79')
+  assert.equal(deal.currency, 'USD')
+  assert.equal(parseProductMetadata(html, 'https://slickdeals.net/f/999999-other-thread').price, '65')
+  assert.equal(parseProductMetadata(html, 'https://slickdeals.net.example/f/20448657-cuisinart-air-fryer').price, null)
+})
+
+test('returns usable price-only previews but rejects pages without product metadata', async () => {
+  const url = 'https://store.example/product'
+  const priceOnly = createPreviewService({ fetchHtml: async () => ({
+    html: '<meta property="product:price:amount" content="49.95"><meta property="product:price:currency" content="USD">', url,
+  }) })
+  assert.deepEqual(await priceOnly(url), { image: null, title: null, description: null, price: '49.95', currency: 'USD', url })
+  const empty = createPreviewService({ fetchHtml: async () => ({ html: '<main></main>', url }) })
+  await assert.rejects(empty(url), { status: 422 })
 })
 
 test('omits unsafe images and never returns embedded markup as executable content', () => {
@@ -291,6 +361,37 @@ test('uses a verified ASIN thumbnail after blocked metadata without inventing pr
   assert.equal(result.title, null)
   assert.equal(result.price, null)
   assert.equal(result.description, null)
+})
+
+test('fetches stable Amazon product URLs while retaining explicit variant options', async () => {
+  const original = 'https://www.amazon.com/LEGO-Marvel/dp/B0CGY3Z4ND/ref=abc?tag=referral-20&th=1&psc=1'
+  const service = createPreviewService({
+    fetchHtml: async (url) => {
+      assert.equal(url, 'https://www.amazon.com/dp/B0CGY3Z4ND?th=1&psc=1')
+      return { html: '<span id="productTitle">Avengers Tower</span><img id="landingImage" src="/avengers.jpg">', url }
+    },
+  })
+  assert.equal((await service(original)).image, 'https://www.amazon.com/avengers.jpg')
+})
+
+test('verifies public Kohl’s catalog images and leaves unavailable prices empty', async () => {
+  const url = 'https://www.kohls.com/product/prd-8432999/cuisinart-11-qt-dual-basket-air-fryer.jsp'
+  const requests = []
+  const service = createPreviewService({
+    fetchHtml: async () => { throw new PreviewError('Product HTML unavailable.') },
+    fetchKohlsThumbnail: (value, options) => fetchKohlsThumbnail(value, {
+      ...options, resolve: publicResolver,
+      request: transport(() => ({ headers: { 'content-type': 'image/png' }, body: productPng }), requests),
+    }),
+  })
+  const result = await service(url)
+  assert.equal(result.image, 'https://media.kohlsimg.com/is/image/kohls/8432999?hei=800&op_sharpen=1&wid=800')
+  assert.equal(requests[0].url.href, result.image)
+  assert.equal(result.price, null)
+  assert.equal(result.url, url)
+  assert.equal(result.title, 'Cuisinart 11 qt dual basket air fryer')
+  await assert.rejects(service('https://www.kohls.com.example/product/prd-8432999/cuisinart-air-fryer.jsp'), PreviewError)
+  assert.equal(requests.length, 1)
 })
 
 test('prefers normal product images and preserves known metadata when only the image is missing', async () => {

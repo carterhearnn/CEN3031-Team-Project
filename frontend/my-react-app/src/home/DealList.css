@@ -10,8 +10,8 @@
 .deal-list-sort label { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .deal-list-sort select { max-width: 100%; min-height: 36px; padding: 7px 29px 7px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12px; cursor: pointer; }
 .deal-list-panel { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
-.deal-list-column-head, .deal-list-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 70px; align-items: center; column-gap: 18px; }
-.deal-list-has-actions .deal-list-column-head, .deal-list-has-actions .deal-list-row { grid-template-columns: minmax(0, 1fr) 112px 70px 140px; }
+.deal-list-column-head, .deal-list-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 120px; align-items: center; column-gap: 18px; }
+.deal-list-has-actions .deal-list-column-head, .deal-list-has-actions .deal-list-row { grid-template-columns: minmax(0, 1fr) 112px 120px 140px; }
 .deal-list-column-head { padding: 11px 20px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 600; }
 .deal-list-column-head span:nth-child(n+3) { text-align: center; }
 .deal-list-rows { margin: 0; padding: 0; list-style: none; }
@@ -29,8 +29,23 @@
 .deal-list-price { min-width: 0; }
 .deal-list-price strong { color: var(--accent-strong); font-size: 18px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
 .deal-list-unavailable { color: var(--muted); font-size: 16px; }
-.deal-list-votes { display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--accent); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.deal-list-votes svg { flex: 0 0 auto; }
+.deal-list-price .deal-list-store-price { color: var(--accent-strong); font-size: 12px; text-underline-offset: 3px; }
+.deal-list-price .deal-list-store-price:hover { text-decoration: underline; }
+.deal-list-votes { min-width: 0; text-align: center; }
+.deal-list-votes .deal-vote-buttons { display: inline-flex; align-items: center; padding: 2px; border-radius: 20px; background: var(--surface-2); color: var(--ink); }
+.deal-list-votes .deal-vote-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.deal-list-votes .deal-vote-button svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.deal-list-votes .deal-vote-button[data-direction="-1"] svg { transform: rotate(180deg); }
+.deal-list-votes .deal-vote-button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-strong); }
+.deal-list-votes .deal-vote-button[data-direction="-1"]:hover:not(:disabled) { background: #f4e6e1; color: #8b483b; }
+.deal-list-votes .deal-vote-button[aria-pressed="true"] svg { fill: currentColor; }
+.deal-list-votes .deal-vote-buttons[data-selection="1"] { background: var(--accent-soft); color: var(--accent-strong); }
+.deal-list-votes .deal-vote-buttons[data-selection="-1"] { background: #f4e6e1; color: #8b483b; }
+.deal-list-votes .deal-vote-button[aria-pressed="true"] { color: inherit; }
+.deal-list-votes .deal-vote-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.deal-list-votes .deal-vote-button:disabled { opacity: .6; cursor: default; }
+.deal-list-votes .deal-vote-count { min-width: 21px; padding: 0 2px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.deal-list-votes .deal-vote-message { margin: 5px 0 0; color: #a32d24; font-size: 11px; line-height: 1.5; }
 .deal-list-actions { min-width: 0; text-align: center; }
 .deal-list-action-content { display: grid; justify-items: center; gap: 8px; }
 .deal-list-action { min-height: 36px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--accent-strong); font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -55,7 +70,7 @@
   .deal-list-copy .deal-list-title { font-size: 14px; margin-bottom: 7px; -webkit-line-clamp: 3; }
   .deal-list-price { padding-left: 82px; }
   .deal-list-price strong { font-size: 17px; }
-  .deal-list-votes { justify-content: flex-end; }
+  .deal-list-votes { max-width: 120px; text-align: right; }
   .deal-list-actions { grid-column: 1 / -1; padding-left: 82px; text-align: left; }
   .deal-list-action-content { justify-items: start; }
   .deal-list-meta { font-size: 10px; }
@@ -64,4 +79,5 @@
 @media (max-width: 380px) {
   .deal-list-sort label { display: none; }
   .deal-list-sort select { max-width: 156px; }
+  .deal-list-price { padding-left: 0; }
 }

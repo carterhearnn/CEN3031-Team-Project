@@ -35,8 +35,9 @@ function accountName(user, profile) {
   return "Signed in";
 }
 
-export default function GoogleLogin({ className = "" }) {
+export default function GoogleLogin({ className = "", submissionsCurrent = false }) {
   const { user, profile, loading, error: accountError } = useAccount();
+  const displayName = accountName(user, profile);
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState("signin");
   const [name, setName] = useState("");
@@ -141,7 +142,10 @@ export default function GoogleLogin({ className = "" }) {
   return <>
     <div className="login-account">
       {user ? <>
-        <span className="login-account-name" title={accountName(user, profile)}>{accountName(user, profile)}</span>
+        <a className="login-account-name" href="/my-submissions" title="My Submissions"
+          aria-label={`${displayName}, My Submissions`} aria-current={submissionsCurrent ? "page" : undefined}>
+          {displayName}
+        </a>
         <button className={`login-button ${className}`.trim()} type="button" onClick={logOut} disabled={busy}>Log out</button>
       </> : <button ref={trigger} className={`login-button ${className}`.trim()} type="button" disabled={loading}
         onClick={() => { setError(""); setMode("signin"); setIsOpen(true); }}>
@@ -185,7 +189,7 @@ export default function GoogleLogin({ className = "" }) {
             </button>
           </form>
           <p className="login-switch">
-            {mode === "signin" ? "New to GatorByte?" : "Already have an account?"}
+            {mode === "signin" ? "New to GatorBytes?" : "Already have an account?"}
             <button className="login-mode-toggle" type="button" disabled={busy} onClick={() => {
               setError(""); setPassword(""); setMode(mode === "signin" ? "signup" : "signin");
             }}>{mode === "signin" ? "Create an account" : "Log in"}</button>

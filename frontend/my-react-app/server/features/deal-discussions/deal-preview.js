@@ -7,15 +7,16 @@ import { brotliDecompress, gunzip, inflate } from 'node:zlib'
 import { load, loadBuffer } from 'cheerio'
 import { imageSize } from 'image-size'
 import ipaddr from 'ipaddr.js'
+import { parsePrice, readStructuredData, structuredImages, structuredPrice } from './product-metadata.js'
 
 const MAX_BYTES = 4 * 1024 * 1024
 const TIMEOUT_MS = 10000
 const MAX_REDIRECTS = 5
-const AMAZON_DOMAINS = new Set([
-  'amazon.com', 'amazon.ca', 'amazon.com.mx', 'amazon.com.br', 'amazon.co.uk',
-  'amazon.de', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.nl', 'amazon.se',
-  'amazon.pl', 'amazon.com.be', 'amazon.ie', 'amazon.co.jp', 'amazon.in',
-  'amazon.com.au', 'amazon.sg', 'amazon.ae', 'amazon.sa', 'amazon.com.tr',
+const AMAZON_CURRENCIES = new Map([
+  ['amazon.com', 'USD'], ['amazon.ca', 'CAD'], ['amazon.com.mx', 'MXN'], ['amazon.com.br', 'BRL'], ['amazon.co.uk', 'GBP'],
+  ['amazon.de', 'EUR'], ['amazon.fr', 'EUR'], ['amazon.it', 'EUR'], ['amazon.es', 'EUR'], ['amazon.nl', 'EUR'],
+  ['amazon.se', 'SEK'], ['amazon.pl', 'PLN'], ['amazon.com.be', 'EUR'], ['amazon.ie', 'EUR'], ['amazon.co.jp', 'JPY'],
+  ['amazon.in', 'INR'], ['amazon.com.au', 'AUD'], ['amazon.sg', 'SGD'], ['amazon.ae', 'AED'], ['amazon.sa', 'SAR'], ['amazon.com.tr', 'TRY'],
 ])
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const unzip = {
@@ -232,9 +233,17 @@ export function extractAmazonAsin(value) {
   } catch {
     return null
   }
-  const domain = url.hostname.replace(/\.$/, '').replace(/^(www|smile|m)\./, '')
-  if (!AMAZON_DOMAINS.has(domain)) return null
+  if (!AMAZON_CURRENCIES.has(amazonDomain(url))) return null
   return /\/(?:dp|gp\/product|gp\/aw\/d)\/([a-z0-9]{10})(?:\/|$)/i.exec(url.pathname)?.[1].toUpperCase() || null
+}
+
+function amazonDomain(url) {
+  return url.hostname.replace(/\.$/, '').replace(/^(www|smile|m)\./, '')
+}
+
+function kohlsProduct(url) {
+  if (!['kohls.com', 'www.kohls.com'].includes(url.hostname)) return null
+  return /^\/product\/prd-(\d{5,10})(?:\/([a-z0-9-]+)\.jsp)?\/?$/i.exec(url.pathname)
 }
 
 export async function fetchAmazonThumbnail(value, options = {}) {
@@ -242,7 +251,16 @@ export async function fetchAmazonThumbnail(value, options = {}) {
   if (!asin) throw new PreviewError('A product thumbnail is unavailable.')
   // Amazon exposes some catalog images publicly by ASIN. Fetch and inspect the
   // actual response: unavailable products often return a 1px placeholder.
-  const imageUrl = `https://images-na.ssl-images-amazon.com/images/P/${asin}.01.LZZZZZZZ.jpg`
+  return fetchVerifiedThumbnail(`https://images-na.ssl-images-amazon.com/images/P/${asin}.01.LZZZZZZZ.jpg`, options)
+}
+
+export async function fetchKohlsThumbnail(value, options = {}) {
+  const product = kohlsProduct(validatePreviewUrl(value))
+  if (!product) throw new PreviewError('A product thumbnail is unavailable.')
+  return fetchVerifiedThumbnail(`https://media.kohlsimg.com/is/image/kohls/${product[1]}?hei=800&op_sharpen=1&wid=800`, options)
+}
+
+async function fetchVerifiedThumbnail(imageUrl, options) {
   const page = await fetchPreviewHtml(imageUrl, { ...options, image: true, maxBytes: options.maxBytes ?? 2 * 1024 * 1024 })
   let dimensions
   try {
@@ -263,32 +281,92 @@ function text(value, maxLength = 600) {
   return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength) || null
 }
 
-function firstImage(value) {
-  if (Array.isArray(value)) return value.map(firstImage).find(Boolean)
-  if (value && typeof value === 'object') return firstImage(value.url || value.contentUrl)
-  return typeof value === 'string' ? value : null
-}
-
-function findProduct(value) {
-  const queue = [value]
-  let checked = 0
-  while (queue.length && checked < 3000) {
-    const item = queue.shift()
-    checked += 1
-    if (!item || typeof item !== 'object') continue
-    if ([].concat(item['@type'] || []).some((type) => typeof type === 'string' && /(^|[/:])Product$/i.test(type))) return item
-    queue.push(...(Array.isArray(item) ? item : Object.values(item)).filter((child) => child && typeof child === 'object'))
-  }
-  return null
-}
-
 function safeImageUrl(value, pageUrl) {
-  if (!value || value.length > 4096) return null
+  if (typeof value !== 'string' || !value.trim() || value.length > 4096) return null
   try {
-    return validatePreviewUrl(new URL(value, pageUrl).href).href
+    const image = validatePreviewUrl(new URL(value, pageUrl).href)
+    if (/\/(?:1x1|spacer|transparent(?:[-_]pixel)?)\.(?:gif|png|jpe?g|webp)$/i.test(image.pathname)) return null
+    return image.href
   } catch {
     return null
   }
+}
+
+function amazonImages($) {
+  const image = $('#landingImage, #imgTagWrapperId img, #ebooksImgBlkFront').first()
+  let dynamic = []
+  try {
+    dynamic = Object.keys(JSON.parse(image.attr('data-a-dynamic-image') || '{}'))
+  } catch {
+    // Amazon's optional dynamic-image map may be absent or invalid.
+  }
+  return [image.attr('data-old-hires'), ...dynamic, image.attr('data-src'), image.attr('src')]
+}
+
+function amazonPrice($, currency) {
+  const currentPriceBlocks = [
+    '#corePriceDisplay_desktop_feature_div .priceToPay',
+    '#corePrice_feature_div .a-price:not(.a-text-price)',
+    '#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price)',
+    '#corePrice_desktop .a-price:not(.a-text-price)',
+    '#apex_desktop .priceToPay',
+    '#corePriceDisplay_mobile_feature_div .priceToPay',
+  ]
+  for (const selector of currentPriceBlocks) {
+    const block = $(selector).first()
+    const accessible = parsePrice(block.find('.a-offscreen').first().text(), null, currency)
+    if (accessible) return accessible
+    const whole = block.find('.a-price-whole').first().clone()
+    const separator = whole.find('.a-price-decimal').first().text().trim() || '.'
+    whole.find('.a-price-decimal').remove()
+    const digits = whole.text().trim()
+    if (!digits) continue
+    const fraction = block.find('.a-price-fraction').first().text().trim()
+    const amount = fraction ? `${digits}${separator}${fraction}` : digits
+    const price = parsePrice(amount, null, currency)
+    if (price) return price
+  }
+  const selectors = [
+    '#priceblock_dealprice', '#priceblock_ourprice', '#price_inside_buybox',
+  ]
+  return selectors.map((selector) => parsePrice($(selector).first().text(), null, currency)).find(Boolean)
+}
+
+function slickdealsPrice($, url) {
+  if (!['slickdeals.net', 'www.slickdeals.net'].includes(url.hostname)) return null
+  const threadId = /^\/f\/(\d+)(?:-|\/|$)/.exec(url.pathname)?.[1]
+  if (!threadId) return null
+  let exact
+  $('script:not([src])').each((_, element) => {
+    const source = $(element).text().trimStart()
+    const payload = /^var dataLayer\s*=\s*(\{.*?\});\s*var gtmDl/s.exec(source)?.[1]
+    if (!payload) return
+    try {
+      const product = JSON.parse(payload).product
+      if (String(product?.threadId) === threadId) exact = parsePrice(product.finalPrice, 'USD')
+    } catch {
+      // The visible final-price label is still available if this data is missing.
+    }
+    if (exact) return false
+  })
+  return exact || parsePrice($('[data-qa="ddp-final-price"]').first().text(), 'USD')
+}
+
+function itemValue(element) {
+  return element.attr('content') || element.attr('value') || element.text()
+}
+
+function microdataPrice($, localCurrency) {
+  const prices = $('[itemprop~="price"]').filter((_, element) => !$(element).closest('del, s, strike').length).slice(0, 10)
+  const currencies = $('[itemprop~="priceCurrency"]')
+  const found = prices.toArray().map((element) => {
+    const price = $(element)
+    const scopeCurrency = price.closest('[itemscope]').find('[itemprop~="priceCurrency"]').first()
+    const currency = scopeCurrency.length ? scopeCurrency : currencies.length === 1 ? currencies : $([])
+    return parsePrice(itemValue(price), itemValue(currency), localCurrency)
+  }).filter(Boolean)
+  const first = found[0]
+  return first && found.every(({ price, currency }) => price === first.price && currency === first.currency) ? first : null
 }
 
 export function parseProductMetadata(html, pageUrl, charset) {
@@ -302,37 +380,30 @@ export function parseProductMetadata(html, pageUrl, charset) {
     const key = ($(element).attr('property') || $(element).attr('name') || '').toLowerCase()
     if (!metadata.has(key)) metadata.set(key, $(element).attr('content'))
   })
-  let product
-  $('script[type="application/ld+json"]').each((_, element) => {
-    if (product) return
-    try {
-      product = findProduct(JSON.parse($(element).text()))
-    } catch {
-      // Malformed third-party structured data should not discard other tags.
-    }
+  const url = new URL(pageUrl)
+  const structured = readStructuredData($, pageUrl)
+  const { product } = structured
+  const amazonCurrency = extractAmazonAsin(pageUrl) ? AMAZON_CURRENCIES.get(amazonDomain(url)) : null
+  const storeCurrency = amazonCurrency || (kohlsProduct(url) ? 'USD' : null)
+  const itemImages = $('[itemprop~="image"]').slice(0, 20).toArray().flatMap((element) => {
+    const item = $(element)
+    return ['content', 'href', 'data-src', 'src'].map((attribute) => item.attr(attribute))
   })
-  const offers = Array.isArray(product?.offers) ? product.offers[0] : product?.offers
-  let amazonImage = $('#landingImage, #imgTagWrapperId img, #ebooksImgBlkFront').first().attr('data-old-hires')
-  if (!amazonImage) {
-    const image = $('#landingImage, #imgTagWrapperId img, #ebooksImgBlkFront').first()
-    try {
-      amazonImage = Object.keys(JSON.parse(image.attr('data-a-dynamic-image') || '{}'))[0]
-    } catch {
-      // Amazon's optional dynamic-image map may be absent or invalid.
-    }
-    amazonImage ||= image.attr('src')
-  }
-  const image = [firstImage(product?.image), metadata.get('og:image:secure_url'), metadata.get('og:image'),
-    metadata.get('twitter:image'), metadata.get('twitter:image:src'), amazonImage,
-    $('[itemprop="image"]').first().attr('content'), $('[itemprop="image"]').first().attr('src')]
+  const image = [
+    ...(amazonCurrency ? amazonImages($) : []), ...structuredImages(product?.image, structured.resolve), ...itemImages,
+    metadata.get('og:image:secure_url'), metadata.get('og:image'), metadata.get('og:image:url'),
+    metadata.get('twitter:image'), metadata.get('twitter:image:src'), $('link[rel="image_src"]').first().attr('href'),
+  ]
     .map((value) => safeImageUrl(value, pageUrl)).find(Boolean) || null
-  const title = text(product?.name || metadata.get('og:title') || metadata.get('twitter:title') || $('#productTitle').text() || $('title').text(), 300)
+  const title = text((amazonCurrency && $('#productTitle').text()) || product?.name || metadata.get('og:title') ||
+    metadata.get('twitter:title') || $('title').text(), 300)
   const description = text(product?.description || metadata.get('og:description') || metadata.get('description') || metadata.get('twitter:description'))
-  const price = text(offers?.price ?? offers?.lowPrice ?? metadata.get('product:price:amount') ?? metadata.get('og:price:amount') ??
-    $('[itemprop="price"]').first().attr('content') ?? $('.a-price .a-offscreen').first().text(), 40)
-  const currency = text(offers?.priceCurrency || metadata.get('product:price:currency') || metadata.get('og:price:currency') ||
-    $('[itemprop="priceCurrency"]').first().attr('content'), 12)
-  return { image, title, description, price, currency, url: pageUrl }
+  const metaPrice = (prefix, fallbackCurrency) =>
+    parsePrice(metadata.get(`${prefix}:amount`), metadata.get(`${prefix}:currency`) || fallbackCurrency, storeCurrency)
+  const amount = slickdealsPrice($, url) || (amazonCurrency && amazonPrice($, amazonCurrency)) ||
+    metaPrice('product:sale_price', metadata.get('product:price:currency')) || structuredPrice(structured, storeCurrency) ||
+    metaPrice('product:price') || metaPrice('og:price') || microdataPrice($, storeCurrency)
+  return { image, title, description, price: amount?.price || null, currency: amount?.currency || null, url: pageUrl }
 }
 
 export function createPreviewService(options = {}) {
@@ -340,10 +411,13 @@ export function createPreviewService(options = {}) {
   const inFlight = new Map()
   const cacheLimit = options.cacheLimit ?? 100
   const cacheTtlMs = options.cacheTtlMs ?? 10 * 60 * 1000
+  const partialCacheTtlMs = options.partialCacheTtlMs ?? Math.min(cacheTtlMs, 60000)
   const loadHtml = options.fetchHtml || fetchPreviewHtml
   const loadAmazonThumbnail = options.fetchAmazonThumbnail || fetchAmazonThumbnail
+  const loadKohlsThumbnail = options.fetchKohlsThumbnail || fetchKohlsThumbnail
   return async (value) => {
-    const url = validatePreviewUrl(value).href
+    const original = validatePreviewUrl(value)
+    const url = original.href
     const cached = cache.get(url)
     if (cached && cached.expires > Date.now()) return cached.result
     cache.delete(url)
@@ -352,27 +426,39 @@ export function createPreviewService(options = {}) {
     const pending = (async () => {
       const deadline = Date.now() + (options.timeoutMs ?? TIMEOUT_MS)
       const amazonAsin = extractAmazonAsin(url)
+      const kohls = kohlsProduct(original)
+      const loadThumbnail = amazonAsin ? loadAmazonThumbnail : kohls ? loadKohlsThumbnail : null
+      // Keep the original product variant options while dropping marketing and search parameters.
+      const productUrl = amazonAsin ? new URL(`/dp/${amazonAsin}`, original) : original
+      if (amazonAsin) {
+        for (const parameter of ['th', 'psc']) {
+          if (original.searchParams.has(parameter)) productUrl.searchParams.set(parameter, original.searchParams.get(parameter))
+        }
+      }
       let result
       let originalError
       try {
-        const page = await loadHtml(url, { deadline: amazonAsin ? Math.min(deadline, Date.now() + 5000) : deadline })
+        const page = await loadHtml(productUrl.href, { deadline: loadThumbnail ? Math.min(deadline, Date.now() + 5000) : deadline })
         result = parseProductMetadata(page.html, page.url, page.charset)
-        if (!result.image && !result.title) throw new PreviewError('No product preview was available for this link.')
+        if (!result.image && !result.title && result.price === null) throw new PreviewError('No product preview was available for this link.')
       } catch (error) {
         // An unsafe original URL must never become eligible through a CDN fallback.
-        if (!amazonAsin || (error instanceof PreviewError && error.status === 400)) throw error
+        if (!loadThumbnail || (error instanceof PreviewError && error.status === 400)) throw error
         originalError = error
       }
-      if (amazonAsin && !result?.image) {
+      if (loadThumbnail && !result?.image) {
         try {
-          const image = await loadAmazonThumbnail(url, { deadline })
-          result = { title: null, description: null, price: null, currency: null, ...result, image, url }
+          const image = await loadThumbnail(url, { deadline })
+          const slug = kohls?.[2]?.replace(/-+/g, ' ')
+          result = { title: text(slug && slug[0].toUpperCase() + slug.slice(1), 300), description: null,
+            price: null, currency: null, ...result, image, url }
         } catch {
           if (originalError) throw originalError
         }
       }
       if (!result) throw originalError || new PreviewError('No product preview was available for this link.')
-      cache.set(url, { result, expires: Date.now() + cacheTtlMs })
+      const ttl = result.title && result.price !== null && result.image ? cacheTtlMs : partialCacheTtlMs
+      cache.set(url, { result, expires: Date.now() + ttl })
       while (cache.size > cacheLimit) cache.delete(cache.keys().next().value)
       return result
     })()

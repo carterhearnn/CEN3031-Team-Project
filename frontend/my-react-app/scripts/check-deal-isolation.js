@@ -9,6 +9,8 @@ const sharedFirebase = join(root, 'src/firebase.js')
 const sharedUrls = join(root, 'src/shared/urls.js')
 const sharedLogo = join(root, 'src/shared/GatorByteLogo.jsx')
 const sharedDealDelete = join(root, 'src/shared/DealDeleteButton.jsx')
+const sharedDealVoteControls = join(root, 'src/shared/DealVoteControls.jsx')
+const sharedDealVotes = join(root, 'src/shared/dealVotes.js')
 const sharedLogin = join(root, 'src/login/login.jsx')
 const sharedLoginCss = join(root, 'src/login/Login.css')
 const sharedAccount = join(root, 'src/login/useAccount.js')
@@ -92,7 +94,8 @@ for (const file of files(feature).filter((path) => /\.(?:js|jsx|css)$/.test(path
   for (const dependency of imports(file)) {
     if (dependency.startsWith(`${feature}${sep}`)) continue
     assert.ok(dependency === sharedUrls ||
-      (file === join(feature, 'DealPage.jsx') && [sharedLogin, sharedLogo, sharedDealDelete].includes(dependency)) ||
+      (file === join(feature, 'DealPage.jsx') &&
+        [sharedLogin, sharedLogo, sharedDealDelete, sharedDealVoteControls, sharedDealVotes].includes(dependency)) ||
       (file === join(feature, 'components/Comments.jsx') &&
         [sharedAccount, sharedRoles].includes(dependency)) ||
       (file === join(feature, 'data/deals.js') && dependency === sharedFirebase),
@@ -103,7 +106,7 @@ for (const file of files(feature).filter((path) => /\.(?:js|jsx|css)$/.test(path
 const featureGraph = dependencyGraph(join(feature, 'main.jsx'))
 const sharedFiles = new Set([
   sharedFirebase, sharedUrls, sharedLogo, sharedLogin, sharedLoginCss, sharedAccount, sharedRoles, sharedProfile,
-  sharedDealDelete,
+  sharedDealDelete, sharedDealVoteControls, sharedDealVotes,
 ])
 for (const file of featureGraph) {
   assert.ok(file.startsWith(`${feature}${sep}`) || sharedFiles.has(file),

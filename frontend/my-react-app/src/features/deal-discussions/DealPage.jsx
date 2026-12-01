@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { watchDeal } from "./data/deals.js";
 import Comments from "./components/Comments";
 import { externalUrl, formatDate, formatPrice } from "./lib/deals";
-import { fetchProductPreview } from "./lib/productPreview";
+import { fetchProductPreview, productLinkTitle, productTitle } from "./lib/productPreview";
 import GoogleLogin from "../../login/login.jsx";
 import GatorByteLogo from "../../shared/GatorByteLogo.jsx";
 import DealDeleteButton, { DealDeletionProvider } from "../../shared/DealDeleteButton.jsx";
+import DealVoteControls from "../../shared/DealVoteControls.jsx";
+import { canVoteOnDeal, useDealVotes } from "../../shared/dealVotes.js";
 import "./DealPage.css";
 
 function Product({ deal }) {
@@ -13,8 +15,13 @@ function Product({ deal }) {
   const [brokenImages, setBrokenImages] = useState([]);
   const [remote, setRemote] = useState({ link: "", status: "idle", data: null });
   const [shareStatus, setShareStatus] = useState("");
+  const voting = useDealVotes();
   const merchant = deal.preview ? "Example retailer" : link ? new URL(link).hostname.replace(/^www\./, "") : "Product link unavailable";
-  const needsPreview = !deal.preview && Boolean(link) && (!externalUrl(deal.imageUrl) || !deal.title || !deal.description);
+  const storedImage = externalUrl(deal.imageUrl);
+  const savedTitle = productTitle(deal.title, link);
+  const savedPrice = formatPrice(deal.price, deal.currency);
+  const needsPreview = !deal.preview && Boolean(link) &&
+    (!storedImage || brokenImages.includes(storedImage) || !savedTitle || !deal.description || !savedPrice);
 
   useEffect(() => {
     if (!needsPreview) return;
@@ -29,10 +36,15 @@ function Product({ deal }) {
 
   const metadata = remote.link === link ? remote.data : null;
   const loadingPreview = needsPreview && (remote.link !== link || remote.status === "loading");
-  const title = deal.title || metadata?.title || (link ? `Deal from ${merchant}` : "Deal details");
-  const image = [externalUrl(deal.imageUrl), externalUrl(metadata?.image)].find((url) => url && !brokenImages.includes(url));
+  const title = savedTitle || productTitle(metadata?.title, link) || productLinkTitle(link);
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${title} | GatorBytes`;
+    return () => { document.title = previous; };
+  }, [title]);
+  const image = [storedImage, externalUrl(metadata?.image)].find((url) => url && !brokenImages.includes(url));
   const description = deal.description || metadata?.description;
-  const price = formatPrice(deal.price ?? metadata?.price, deal.currency || metadata?.currency);
+  const price = savedPrice || formatPrice(metadata?.price, metadata?.currency);
   const ImageContainer = link ? "a" : "div";
 
   return <>
@@ -53,10 +65,11 @@ function Product({ deal }) {
         <span className="merchant-pill">{merchant}</span>
         <h1 id="product-title">{title}</h1>
         {price && <p className="product-price">{price}{deal.preview && <span>Sample price</span>}</p>}
+        {canVoteOnDeal(deal) && <DealVoteControls deal={deal} voting={voting} />}
         {description && <p className="product-description">{description}</p>}
         {deal.dateSubmitted && <p className="product-submitted">Posted {formatDate(deal.dateSubmitted)}</p>}
         <div className="product-cta">
-          {link && <a className="primary-button" href={link} rel="noreferrer">{deal.preview ? "Open example listing" : "View original deal"}</a>}
+          {link && <a className="primary-button" href={link} rel="noreferrer">{deal.preview ? "Open example listing" : price || loadingPreview ? "View original deal" : "Check price at store"}</a>}
           <button className="secondary-button" type="button" onClick={async () => {
           try { await navigator.clipboard.writeText(window.location.href); setShareStatus("Link copied."); }
           catch { setShareStatus("Couldn't copy. You can copy the link from your address bar."); }
@@ -78,12 +91,6 @@ export default function DealPage({ dealId, preview = false }) {
       setListing({ deal: record, state: record ? "ready" : "missing" });
     }, () => setListing({ deal: null, state: "error" }));
   }, [dealId, preview]);
-
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${deal?.title || "Deal details"} | GatorByte`;
-    return () => { document.title = previous; };
-  }, [deal?.title]);
 
   return <div className="deal-page">
     <nav className="deal-nav" aria-label="Main navigation"><GatorByteLogo /><a href="/">Back to all deals</a><GoogleLogin className="deal-login-button" /></nav>

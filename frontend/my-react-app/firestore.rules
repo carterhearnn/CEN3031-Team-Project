@@ -60,16 +60,21 @@ service cloud.firestore {
         && (data.status == 'approved' ? data.dateApproved is timestamp : data.dateApproved == null);
     }
 
+    function validVoteCount(count) {
+      return count is int && count >= 0 && count <= 9007199254740991;
+    }
+
     function validDeal(data) {
       return data.keys().hasOnly([
           'link', 'userID', 'status', 'dateSubmitted', 'dateApproved', 'upvotes',
-          'title', 'description', 'imageUrl', 'price', 'currency'
+          'downvotes', 'title', 'description', 'imageUrl', 'price', 'currency'
         ])
         && data.keys().hasAll(['link', 'userID', 'status', 'dateSubmitted', 'dateApproved', 'upvotes'])
         && validLink(data.link)
         && validUserId(data.userID)
         && data.dateSubmitted is timestamp
-        && data.upvotes is int && data.upvotes >= 0
+        && validVoteCount(data.upvotes)
+        && validVoteCount(data.get('downvotes', 0))
         && validApproval(data)
         && optionalString(data, 'title')
         && optionalString(data, 'description')
@@ -82,6 +87,47 @@ service cloud.firestore {
       return data.userID == request.auth.uid
         && data.dateSubmitted == request.time
         && data.upvotes == 0;
+    }
+
+    function validVote(data) {
+      return data.keys().hasOnly(['value']) && data.value is int && data.value in [-1, 1];
+    }
+
+    function matchesVoteChange(before, after, previousVote, nextVote) {
+      let upvotes = before.get('upvotes', 0);
+      let downvotes = before.get('downvotes', 0);
+      return before.get('dateApproved', null) is timestamp && before.get('status', '') != 'denied'
+        && previousVote != nextVote
+        && validVoteCount(upvotes) && validVoteCount(downvotes)
+        && after.diff(before).affectedKeys().hasOnly(['upvotes', 'downvotes'])
+        && validVoteCount(after.upvotes) && validVoteCount(after.downvotes)
+        && after.upvotes == upvotes - (previousVote == 1 ? 1 : 0) + (nextVote == 1 ? 1 : 0)
+        && after.downvotes == downvotes - (previousVote == -1 ? 1 : 0) + (nextVote == -1 ? 1 : 0);
+    }
+
+    function validDealVoteUpdate(dealId) {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid)/dealVotes/$(dealId);
+      let previous = exists(path) ? get(path).data : null;
+      let next = existsAfter(path) ? getAfter(path).data : null;
+      return (previous == null || validVote(previous))
+        && (next == null || validVote(next))
+        && matchesVoteChange(resource.data, request.resource.data,
+          previous == null ? 0 : previous.value, next == null ? 0 : next.value);
+    }
+
+    function validVoteDocumentChange(dealId, previousVote, nextVote) {
+      let path = /databases/$(database)/documents/deals/$(dealId);
+      return exists(path) && existsAfter(path)
+        && matchesVoteChange(get(path).data, getAfter(path).data, previousVote, nextVote);
+    }
+
+    function ownerDealEdit() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      // Owners can seed the historical upvote count before voting begins.
+      // Once both counters are initialized, only a paired vote can change them.
+      return validDeal(request.resource.data)
+        && !changed.hasAny(['downvotes'])
+        && (!('downvotes' in resource.data) || !changed.hasAny(['upvotes']));
     }
 
     function validWishlist(data) {
@@ -110,17 +156,32 @@ service cloud.firestore {
         && (isOwner() || (request.auth.uid == userId
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['username', 'name', 'displayName', 'email'])));
+
+      match /dealVotes/{dealId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create: if signedIn() && request.auth.uid == userId
+          && validVote(request.resource.data)
+          && validVoteDocumentChange(dealId, 0, request.resource.data.value);
+        allow update: if signedIn() && request.auth.uid == userId
+          && validVote(resource.data) && validVote(request.resource.data)
+          && validVoteDocumentChange(dealId, resource.data.value, request.resource.data.value);
+        allow delete: if signedIn() && request.auth.uid == userId
+          && validVote(resource.data)
+          && validVoteDocumentChange(dealId, resource.data.value, 0);
+      }
     }
 
     match /deals/{dealId} {
       allow read: if true;
       allow create: if signedIn() && validDeal(request.resource.data)
+        && request.resource.data.get('downvotes', 0) == 0
         && (isOwner() || (ownDealDefaults(request.resource.data)
           && (isAdmin()
             ? (request.resource.data.status != 'approved' || request.resource.data.dateApproved == request.time)
             : request.resource.data.status == 'pending')));
       allow update: if signedIn() && (
-        (isOwner() && validDeal(request.resource.data))
+        validDealVoteUpdate(dealId)
+        || (isOwner() && ownerDealEdit())
         || (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'dateApproved'])
           && validApproval(request.resource.data)

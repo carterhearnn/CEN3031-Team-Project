@@ -1,4 +1,4 @@
-# GatorByte
+# GatorBytes
 
 ## Run locally
 
@@ -16,12 +16,15 @@ off-white, and white palette with a compact, vertically scrolling deals list.
 - `/leaderboard` is the separate **Top users / Top deals** leaderboard.
 - `/wishlist` shows only the signed-in user's saved deals, using the same searchable
   list as the deals page, with a **Remove** button beside each item.
+- Click the signed-in name in the header to open **My Submissions** at
+  `/my-submissions`. It lists deals submitted under that account with their
+  current approval status.
 - `/submit` is **Add a Deal**, with only deal inputs and no collection selector.
 - Clicking a deal opens `/deals/<document-id>` in the current tab with its
   product details and comments.
 
 The list shows all approved Firestore deals in rows with their thumbnail, title,
-store, submission date, submitter name, available price, and upvote count. Submitter
+store, submission date, submitter name, available price, and vote score. Submitter
 names come from the matching Firestore user profile (`username`, `name`, or `displayName`);
 unassigned or missing profiles show **Unknown user**. It uses normal document
 scrolling and sorts by newest, most upvoted, or price. Missing prices sort last.
@@ -56,6 +59,10 @@ Owner overrides are optional. Product metadata is retrieved from the link.
 Signed-in admins and owners can permanently delete listings from Deals or a
 deal detail page after confirmation. Firestore verifies the account's role.
 
+Signed-in users can upvote or downvote approved listings from Deals or the deal
+detail page. Each account has one vote per deal. Click your selected vote to clear
+it, or click the other vote to switch. The displayed score is upvotes minus downvotes.
+
 Each deal row has an **Add to wishlist** button. Saved items show **Saved**, and
 repeated saves reuse the same Firestore document instead of making duplicates.
 Wishlist has no submission form: all roles see their own saved deals and can remove
@@ -66,8 +73,8 @@ removable. Personal wishlist access uses the Firebase Auth UID.
 
 `firestore.rules` enforces these permissions, prevents users from promoting their
 own role, and restricts wishlist reads to the owning account (or a site owner).
-These repository rules must be published to the intended Firebase project before
-they enforce access on the live database. The UI alone is not database enforcement.
+Publish these rules to the intended Firebase project to enable deal voting and
+enforce access on the live database.
 From this directory, with Firebase CLI installed and authenticated, publish only
 the rules using the explicit project ID:
 
@@ -75,7 +82,7 @@ the rules using the explicit project ID:
 firebase deploy --only firestore:rules --project <your-project-id>
 ```
 
-No live rules or database records are changed by local development or the tests.
+The rules tests run against a local emulator.
 
 To test the rules locally, install Java 21 or newer, then run these PowerShell
 commands from `frontend/my-react-app`. Test tools are installed in a temporary
@@ -124,20 +131,23 @@ Firestore; comment actions never write to Firestore. Optional saved deal
 fields `title`, `description`, `imageUrl`, `price`, and `currency` populate the
 product layout. Shared comments and enforced comment permissions are future work.
 
-## Product thumbnails
+## Product previews
 
 Submitting a deal link looks up its title, thumbnail, description, and available
 price through the same-origin `/api/deal-preview?url=...` endpoint. Submission
-saves available metadata with the deal, and older link-only deals look it up
-when opened. Images appear in product rows and the final product page, with
+saves available metadata with the deal. Both deal views also request missing
+metadata for existing records and look up an alternative if a saved image fails.
+Images appear in product rows and the final product page, with
 no image field or thumbnail preview in the submission form. Images are retrieved
 automatically from the submitted link; users do not upload photos or enter
-image URLs. For Amazon product links, the server can also retrieve a thumbnail
-from Amazon's public image CDN using the product ASIN when the product page
-doesn't provide an image. It validates the returned image and rejects missing
-or tiny placeholder images. Thumbnail lookup is still best effort: retailers
-may block requests or omit product metadata, and some products have no public
-thumbnail. A failed lookup never prevents saving the link.
+image URLs. The preview reads structured product data, metadata tags, and
+storefront price fields. For supported Amazon and Kohl's product links, the
+server also checks the store's public image CDN when the product page doesn't
+provide an image. It validates the returned image and rejects tiny placeholders.
+When a store blocks access or an exact price is unavailable, users can check the
+price at the store. Incomplete previews expire sooner than complete previews, so
+reopening a listing can recover newly available metadata. A failed lookup never
+prevents saving the link.
 
 The endpoint runs with both `npm run dev` and `npm run preview`. For production,
 run `npm run build` then `npm start` to serve `dist` and the metadata API together
@@ -147,7 +157,7 @@ public HTTP(S) addresses and validates redirects, response sizes, and timeouts.
 Run `npm run test:server` for the metadata endpoint tests.
 
 Custom hosting must route `/deals/<id>` and `/preview/deal` to `deal.html`, and
-`/deals`, `/submit`, `/leaderboard`, and `/wishlist` to `index.html`.
+`/deals`, `/submit`, `/leaderboard`, `/wishlist`, and `/my-submissions` to `index.html`.
 The included development, preview, and production
 servers already handle these routes. Static hosting also needs a backend for
 product metadata.

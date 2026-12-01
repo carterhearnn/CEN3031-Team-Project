@@ -11,7 +11,7 @@ const wordmarkStyle = {
 };
 
 export default function GatorByteLogo() {
-  return <a href="/" className="gatorbyte-wordmark" aria-label="GatorByte home" style={wordmarkStyle}>
-    GATOR<span style={{ color: "#1f7a4d" }}>BYTE</span>
+  return <a href="/" className="gatorbyte-wordmark" aria-label="GatorBytes home" style={wordmarkStyle}>
+    GATOR<span style={{ color: "#1f7a4d" }}>BYTES</span>
   </a>;
 }

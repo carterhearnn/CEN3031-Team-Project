@@ -42,6 +42,20 @@
 .deal-page .product-details h1 { margin: 0 0 14px; font: 650 clamp(24px, 2.8vw, 32px)/1.18 Arial, Helvetica, sans-serif; letter-spacing: -1px; color: var(--deal-ink); overflow-wrap: anywhere; }
 .product-price { margin-bottom: 14px; color: var(--deal-green); font-size: 26px; font-weight: 700; letter-spacing: -.6px; }
 .product-price span { display: block; font-size: 10px; font-weight: 400; letter-spacing: 0; color: var(--deal-muted); }
+.product-details .deal-vote-controls { margin: 0 0 18px; }
+.product-details .deal-vote-buttons { display: inline-flex; align-items: center; padding: 2px; border-radius: 20px; background: #eef3ea; color: var(--deal-ink); }
+.product-details .deal-vote-button { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--deal-muted); cursor: pointer; }
+.product-details .deal-vote-button svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.product-details .deal-vote-button[data-direction="-1"] svg { transform: rotate(180deg); }
+.product-details .deal-vote-button:hover:not(:disabled) { background: #dcece0; color: var(--deal-green); }
+.product-details .deal-vote-button[data-direction="-1"]:hover:not(:disabled) { background: #f4e6e1; color: #8b483b; }
+.product-details .deal-vote-button[aria-pressed="true"] svg { fill: currentColor; }
+.product-details .deal-vote-buttons[data-selection="1"] { background: #dcece0; color: var(--deal-green); }
+.product-details .deal-vote-buttons[data-selection="-1"] { background: #f4e6e1; color: #8b483b; }
+.product-details .deal-vote-button[aria-pressed="true"] { color: inherit; }
+.product-details .deal-vote-button:focus-visible { outline: 2px solid var(--deal-green); outline-offset: -2px; }
+.product-details .deal-vote-count { min-width: 24px; padding: 0 3px; text-align: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.product-details .deal-vote-message { margin: 5px 0 0; color: #a32d24; font-size: 12px; }
 .product-description { color: var(--deal-muted); font-size: 13px; line-height: 1.75; white-space: pre-line; overflow-wrap: anywhere; }
 .product-submitted { margin-top: 12px; color: var(--deal-muted); font-size: 11px; }
 .product-cta { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 20px; }

@@ -71,6 +71,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const port = Number(process.env.PORT || 4173)
   const host = process.env.HOST || '127.0.0.1'
   createAppServer().listen(port, host, () => {
-    console.log(`GatorByte running at http://${host}:${port}`)
+    console.log(`GatorBytes running at http://${host}:${port}`)
   })
 }

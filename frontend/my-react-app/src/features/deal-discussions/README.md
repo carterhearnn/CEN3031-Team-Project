@@ -20,15 +20,18 @@ changes.
   `src/login/`, and its own `Login.css`. Its styles
   must stay within `.login-*` selectors; it must not import other host UI or
   page styles.
-- Both pages use `src/shared/GatorByteLogo.jsx` for the GATORBYTE wordmark.
+- Both pages use `src/shared/GatorByteLogo.jsx` for the GATORBYTES wordmark.
 - Both pages share `src/shared/DealDeleteButton.jsx` for listing deletion.
   Each page styles its own delete control.
+- Both pages share the deal vote controls and Firestore transaction in
+  `src/shared/`. The controls use each page's own styles. Comment votes stay
+  in the discussion's browser storage.
 - `components/Comments.jsx` reads the signed-in account's role through
   `src/login/useAccount.js`. Signed-in admins and owners can pin comments
   and remove any comment saved in the browser. The browser's own comments
   appear as **You** and remain removable by the person using that browser.
-- `server/features/deal-discussions/` owns product metadata, the Amazon thumbnail
-  fallback, route handling, and backend tests. Other server code uses its
+- `server/features/deal-discussions/` owns product metadata, retailer thumbnail
+  fallbacks, route handling, and backend tests. Other server code uses its
   `index.js` interface.
 
 The deliberate shared contracts are the Firestore `deals` schema, Firebase

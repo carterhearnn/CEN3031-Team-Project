@@ -1,0 +1,9 @@
+.account-deals-page { padding: 32px 0 48px; min-width: 0; }
+.account-deals-page > .site-container > h1 { margin: 0 0 22px; font-size: 29px; line-height: 1.2; letter-spacing: -.9px; }
+.submission-status { display: inline-block; padding: 4px 10px; border-radius: 12px; background: #f7f0dc; color: #684c17; font-size: 12px; font-weight: 700; }
+.submission-status-approved { background: var(--accent-soft); color: var(--accent-strong); }
+.submission-status-denied { background: #f5e6e2; color: #853b31; }
+@media (max-width: 600px) {
+  .account-deals-page { padding: 24px 0 32px; }
+  .account-deals-page > .site-container > h1 { font-size: 26px; }
+}

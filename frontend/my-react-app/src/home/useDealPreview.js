@@ -24,7 +24,8 @@ function runQueue() {
     loadDealPreview(entry.url, { signal: entry.controller.signal })
       .then((data) => {
         entry.data = data;
-        entry.expires = Date.now() + 5 * 60 * 1000;
+        const complete = data.title && data.price != null && data.image;
+        entry.expires = Date.now() + (complete ? 5 * 60 * 1000 : 60000);
       })
       .catch(() => {
         entry.data = null;
