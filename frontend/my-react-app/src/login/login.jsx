@@ -1,3 +1,5 @@
+// ref: https://firebase.google.com/docs/firestore/security/rules-structure
+
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
