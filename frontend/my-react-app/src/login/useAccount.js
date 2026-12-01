@@ -4,6 +4,14 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase.js";
 import { normalizeRole, USER } from "./roles.js";
 
+// The name shown for an account in the header and on comments.
+export function accountName(user, profile) {
+  for (const name of [profile?.username, profile?.name, profile?.displayName, user?.displayName]) {
+    if (typeof name === "string" && name.trim()) return name.trim();
+  }
+  return "Signed in";
+}
+
 export function useAccount() {
   const [account, setAccount] = useState({ user: null, profile: null, role: USER, loading: true, error: "" });
 

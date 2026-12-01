@@ -10,7 +10,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { auth, googleProvider } from "../firebase.js";
-import { useAccount } from "./useAccount.js";
+import { accountName, useAccount } from "./useAccount.js";
 import { ensureUserProfile } from "./profile.js";
 import "./Login.css";
 
@@ -28,13 +28,6 @@ function authError(error) {
     case "auth/network-request-failed": return "Couldn't connect. Check your connection and try again.";
     default: return "Couldn't sign in. Please try again.";
   }
-}
-
-function accountName(user, profile) {
-  for (const name of [profile?.username, profile?.name, user?.displayName]) {
-    if (typeof name === "string" && name.trim()) return name.trim();
-  }
-  return "Signed in";
 }
 
 export default function GoogleLogin({ className = "", submissionsCurrent = false }) {

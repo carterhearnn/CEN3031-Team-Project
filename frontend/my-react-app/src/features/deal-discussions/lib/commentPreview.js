@@ -77,6 +77,9 @@ export function loadComments(dealId) {
       ids.add(item.id);
       // Replies to the former sample threads become top-level comments.
       const migrated = { ...item, ...votes, body: sanitizeCommentBody(item.body), parentId: sampleIds.has(item.parentId) ? null : item.parentId };
+      // Comments from before sign-in was required were all labeled "You",
+      // which reads as the current viewer. Show them as a guest instead.
+      if (migrated.authorId === "preview-you" && migrated.authorName === "You") migrated.authorName = "Guest";
       delete migrated.likes;
       delete migrated.liked;
       delete migrated.sample;
