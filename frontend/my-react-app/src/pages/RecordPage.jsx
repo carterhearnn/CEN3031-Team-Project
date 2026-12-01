@@ -112,7 +112,7 @@ export default function RecordPage() {
       if (selectedDealId) {
         await updateDoc(doc(db, "deals", selectedDealId), {
           status: record.status,
-          dateApproved: record.dateApproved,
+          dateApproved: record.status === "approved" ? Timestamp.fromDate(new Date()) : null,
         });
       } else {
         const enriched = await enrichDealRecord(record);
@@ -164,7 +164,7 @@ export default function RecordPage() {
               <label htmlFor="record-dateSubmitted">Submission date</label>
               <input id="record-dateSubmitted" name="dateSubmitted" type="datetime-local" value={values.dateSubmitted} onChange={changeField} />
             </div>
-            {values.status === "approved" && <div className="record-field">
+            {!selectedDealId && values.status === "approved" && <div className="record-field">
               <label htmlFor="record-dateApproved">Approval date</label>
               <input id="record-dateApproved" name="dateApproved" type="datetime-local" value={values.dateApproved} onChange={changeField} />
             </div>}
@@ -177,7 +177,9 @@ export default function RecordPage() {
               <input id="record-upvotes" name="upvotes" type="number" min="0" step="1" value={values.upvotes} onChange={changeField} placeholder="0" />
             </div>
           </div>
-          <p className="record-hint">Blank dates use the current time; a blank user ID uses your account.</p>
+          <p className="record-hint">{selectedDealId
+            ? "Approving this deal sets its approval time to your current local time."
+            : "Blank dates use the current time; a blank user ID uses your account."}</p>
         </fieldset>}
         {account.loading ? <p className="record-account-message" role="status">Loading account...</p> : account.error ?
           <p className="record-message record-message-error" role="alert">Couldn't load your account permissions. Please try again.</p> : !account.user &&
